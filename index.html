@@ -3771,7 +3771,8 @@ window.__bootRainbowApp = function () {
     if (stat.fFull <= 0.012) {
       if (P.sunEl >= thr && missingRain <= 0.012 && missingCloud <= 0.012) {
         code = 'gone'; tag = '已消失'; cls = 'off';
-        reason = '几何截断：h⊙ ' + P.sunEl.toFixed(1) + '° ≥ ' + thr.toFixed(1) +
+        var goneCmp = P.sunEl > thr ? '>' : '≥';
+        reason = '几何截断：h⊙ ' + P.sunEl.toFixed(1) + '° ' + goneCmp + ' ' + thr.toFixed(1) +
           '°，本高度的视线没有穿过有水滴的雨幕';
       } else {
         code = 'blocked'; tag = '被遮挡'; cls = 'off';
@@ -3883,9 +3884,10 @@ window.__bootRainbowApp = function () {
       return { code: 'dry', tag: '无水滴', cls: 'off', reason: '水雾密度为 0，局部水雾源没有水滴' };
     }
     if (P.sunEl >= maxRho) {
+      var localCmp = P.sunEl > maxRho ? '>' : '≥';
       return {
         code: 'sun', tag: '被太阳高度角截断', cls: 'off',
-        reason: 'h⊙ ' + P.sunEl.toFixed(1) + '° ≥ ' + maxRho.toFixed(1) + '°，该虹锥已没入地平线'
+        reason: 'h⊙ ' + P.sunEl.toFixed(1) + '° ' + localCmp + ' ' + maxRho.toFixed(1) + '°，该虹锥已没入地平线'
       };
     }
     if (!stat.overlap) {
@@ -4957,8 +4959,10 @@ window.__bootRainbowApp = function () {
 
     // criteria + arc status rows
     var pPass = h < THRESHOLD_PRIMARY, sPass = h < THRESHOLD_SECONDARY;
-    setText('critPrimary', 'h⊙ ' + h.toFixed(1) + '° < ' + THRESHOLD_PRIMARY.toFixed(1) + '°');
-    setText('critSecondary', 'h⊙ ' + h.toFixed(1) + '° < ' + THRESHOLD_SECONDARY.toFixed(1) + '°');
+    var pOp = pPass ? '<' : (h > THRESHOLD_PRIMARY ? '>' : '≥');
+    var sOp = sPass ? '<' : (h > THRESHOLD_SECONDARY ? '>' : '≥');
+    setText('critPrimary', 'h⊙ ' + h.toFixed(1) + '° ' + pOp + ' ' + THRESHOLD_PRIMARY.toFixed(1) + '°');
+    setText('critSecondary', 'h⊙ ' + h.toFixed(1) + '° ' + sOp + ' ' + THRESHOLD_SECONDARY.toFixed(1) + '°');
     setText('geomOrderPrimary', THRESHOLD_PRIMARY.toFixed(1) + '°');
     setText('geomOrderSecondary', THRESHOLD_SECONDARY.toFixed(1) + '°');
     setTag('critPrimaryTag', pPass ? 'ok' : 'off', pPass ? '通过' : '超过');
