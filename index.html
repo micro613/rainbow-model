@@ -1,0 +1,3977 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050c15">
+<meta name="description" content="霓与虹的折射模型：空气—水界面色散、最小偏向角与可观测虹弧的三维交互模型。">
+<title>霓与虹的折射模型 · 三维交互物理模型</title>
+<style>
+/* =========================================================================
+   霓与虹的折射模型
+   Pure front-end, single file. Three.js is loaded from a CDN.
+   All geometry, clouds, droplets and the Earth texture are generated in code.
+   ========================================================================= */
+:root{
+  --bg:#040a12;
+  --panel:#06111c;
+  --card:rgba(11,28,43,.92);
+  --card-2:rgba(8,22,36,.92);
+  --line:rgba(162,203,230,.14);
+  --line-strong:rgba(162,203,230,.28);
+  --text:#e9f2f8;
+  --muted:#93aabb;
+  --dim:#647f93;
+  --warm:#ffd18a;
+  --mint:#8fe3d1;
+  --cyan:#7cc7ff;
+  --violet:#b5a2ff;
+  --ok:#83e2b3;
+  --warn:#ffcf7a;
+  --danger:#ff917f;
+  --mono:"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --sans:"Avenir Next","Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,"Songti SC","STSong","SimSun",serif;
+  --spectrum:linear-gradient(90deg,#9b3cff 0%,#4e5cff 14%,#2a8cff 28%,#22cfee 41%,#3ee7a0 53%,#8ee551 63%,#f4e14b 72%,#ffb13c 82%,#ff6a42 92%,#ff3557 100%);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text)}
+body{
+  font-family:var(--sans);
+  overflow:hidden;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+}
+button,input{font-family:inherit}
+button{color:inherit}
+button:focus-visible,input:focus-visible{outline:2px solid var(--warm);outline-offset:3px}
+[hidden]{display:none!important}
+sup,sub{font-size:.72em;line-height:0}
+
+#app{
+  height:100vh;
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+}
+
+/* ------------------------------ stage ---------------------------------- */
+#stage{
+  position:relative;
+  flex:1 1 auto;
+  min-height:0;
+  overflow:hidden;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  background:
+    radial-gradient(90% 80% at 72% 12%, rgba(37,84,122,.48) 0%, rgba(8,22,36,.35) 42%, rgba(4,10,18,0) 72%),
+    radial-gradient(70% 70% at 16% 88%, rgba(18,66,76,.28) 0%, rgba(4,10,18,0) 64%),
+    #040a12;
+  cursor:grab;
+}
+#stage.dragging{cursor:grabbing}
+#gl{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  display:block;
+}
+.stage-vignette{
+  position:absolute;
+  inset:0;
+  z-index:2;
+  pointer-events:none;
+  background:
+    radial-gradient(120% 90% at 50% 45%, rgba(0,0,0,0) 52%, rgba(0,4,9,.46) 100%),
+    linear-gradient(180deg, rgba(2,7,13,.36) 0%, rgba(2,7,13,0) 26%, rgba(2,7,13,0) 76%, rgba(2,7,13,.2) 100%);
+}
+
+.stage-header{
+  position:absolute;
+  top:0;left:0;right:0;
+  z-index:10;
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:18px;
+  padding:18px 24px 34px;
+  pointer-events:none;
+  background:linear-gradient(180deg, rgba(3,8,15,.72) 0%, rgba(3,8,15,.34) 52%, rgba(3,8,15,0) 100%);
+}
+.brand{min-width:0;max-width:640px}
+.brand-kicker{
+  display:flex;align-items:center;gap:9px;
+  margin-bottom:6px;
+  font-family:var(--mono);
+  font-size:9px;
+  letter-spacing:.19em;
+  color:#a8c5d8;
+  text-shadow:0 1px 8px rgba(0,0,0,.5);
+}
+.brand-kicker::before{
+  content:"";
+  width:32px;height:3px;border-radius:2px;
+  background:var(--spectrum);
+  box-shadow:0 0 14px rgba(140,210,255,.3);
+}
+.brand h1{
+  margin:0;
+  font-family:var(--serif);
+  font-weight:500;
+  font-size:clamp(25px,2.5vw,36px);
+  letter-spacing:.045em;
+  line-height:1.12;
+  color:#f2f8fc;
+  text-shadow:0 2px 22px rgba(0,0,0,.5);
+}
+.brand p{
+  margin:7px 0 0;
+  font-size:11.5px;
+  letter-spacing:.06em;
+  color:#aec6d6;
+  text-shadow:0 1px 10px rgba(0,0,0,.5);
+}
+.stage-controls{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:10px;
+  pointer-events:auto;
+  flex:0 0 auto;
+}
+.view-toggle{
+  display:flex;
+  padding:4px;
+  border:1px solid var(--line);
+  border-radius:17px;
+  background:rgba(4,13,23,.62);
+  box-shadow:0 10px 32px rgba(0,0,0,.22);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+}
+.view-toggle button{
+  position:relative;
+  min-width:106px;
+  padding:7px 14px 6px;
+  border:0;
+  border-radius:12px;
+  background:transparent;
+  color:#c7d9e7;
+  font-size:12.5px;
+  line-height:1.16;
+  letter-spacing:.045em;
+  cursor:pointer;
+  transition:background .22s ease,color .22s ease,box-shadow .22s ease,transform .22s ease;
+  touch-action:manipulation;
+}
+.view-toggle button span{display:block;font-weight:600}
+.view-toggle button small{
+  display:block;
+  margin-top:2px;
+  font-family:var(--mono);
+  font-size:8.5px;
+  letter-spacing:.08em;
+  color:inherit;
+  opacity:.62;
+}
+.view-toggle button:not(.active):hover{background:rgba(255,255,255,.07)}
+.view-toggle button.active{
+  background:linear-gradient(135deg,#eef8ff 0%,#b9d8e9 100%);
+  color:#07141f;
+  box-shadow:0 5px 18px rgba(0,0,0,.34), inset 0 0 0 1px rgba(255,255,255,.5);
+}
+.action-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.ghost-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  padding:8px 13px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:rgba(4,13,23,.48);
+  color:#d9e8f3;
+  font-size:11px;
+  letter-spacing:.04em;
+  cursor:pointer;
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  transition:border-color .2s ease,background .2s ease,color .2s ease,transform .2s ease;
+  touch-action:manipulation;
+}
+.ghost-btn:hover{border-color:var(--line-strong);background:rgba(15,36,55,.65)}
+.ghost-btn:active{transform:translateY(1px)}
+.ghost-btn.accent{border-color:rgba(255,209,138,.42);color:#ffe0ad}
+.ghost-btn.accent:hover{background:rgba(65,44,20,.4);border-color:rgba(255,209,138,.7)}
+.ghost-btn .btn-dot{
+  width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.7;
+}
+
+.hud-left{
+  position:absolute;
+  left:24px;
+  bottom:18px;
+  z-index:9;
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  max-width:min(620px,62vw);
+  pointer-events:none;
+}
+.view-badge{
+  display:flex;
+  align-items:flex-start;
+  gap:10px;
+  padding:10px 14px 11px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:rgba(4,13,23,.6);
+  box-shadow:0 10px 30px rgba(0,0,0,.16);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+.vb-dot{
+  flex:none;
+  width:8px;height:8px;margin-top:5px;
+  border-radius:50%;
+  background:var(--mint);
+  box-shadow:0 0 0 4px rgba(143,227,209,.12), 0 0 14px rgba(143,227,209,.75);
+}
+.vb-dot.warn{background:var(--warn);box-shadow:0 0 0 4px rgba(255,207,122,.12),0 0 14px rgba(255,207,122,.7)}
+.vb-dot.off{background:var(--danger);box-shadow:0 0 0 4px rgba(255,145,127,.1),0 0 14px rgba(255,145,127,.6)}
+.view-badge strong{
+  display:block;
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:.05em;
+  color:#eff8fd;
+}
+.view-badge small{
+  display:block;
+  margin-top:3px;
+  font-size:10.5px;
+  line-height:1.45;
+  color:#adc4d4;
+}
+.vb-mobile-hint{display:none}
+.legend{
+  display:none;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:7px 15px;
+  padding:8px 12px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:rgba(4,13,23,.5);
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+  font-size:10px;
+  color:#c6d9e6;
+}
+#stage[data-view="macro"] .legend{display:flex}
+.legend span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.legend .lg-solid{
+  width:21px;height:4px;border-radius:2px;background:var(--spectrum);
+  box-shadow:0 0 10px rgba(255,255,255,.25);
+}
+.legend .lg-ghost{
+  width:21px;height:0;border-top:1px dashed rgba(204,228,242,.55);opacity:.75;
+}
+.legend .legend-pct{
+  padding-left:10px;border-left:1px solid var(--line);
+  font-family:var(--mono);font-size:9.5px;color:#91aabd;letter-spacing:.02em;
+}
+.stage-hint{
+  position:absolute;
+  right:24px;
+  bottom:18px;
+  z-index:9;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  padding:7px 12px 7px 9px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:rgba(4,13,23,.5);
+  color:#bcd0de;
+  font-size:10.5px;
+  letter-spacing:.03em;
+  pointer-events:none;
+  backdrop-filter:blur(10px);
+  -webkit-backdrop-filter:blur(10px);
+}
+.hint-ring{
+  position:relative;
+  flex:none;
+  width:20px;height:20px;
+  border-radius:50%;
+  border:1px solid rgba(208,231,246,.25);
+}
+.hint-ring::before{
+  content:"";
+  position:absolute;inset:3px;
+  border-radius:50%;
+  border:1.5px solid rgba(255,209,138,.3);
+}
+.hint-ring::after{
+  content:"";
+  position:absolute;inset:6px;
+  border-radius:50%;
+  background:var(--warm);
+  box-shadow:0 0 10px rgba(255,209,138,.55);
+  animation:hint-pulse 2.8s ease-in-out infinite;
+}
+.hint-key{
+  font-family:var(--mono);
+  font-size:9px;
+  color:#ffdb9f;
+  border:1px solid rgba(255,209,138,.3);
+  border-radius:5px;
+  padding:2px 5px;
+  background:rgba(255,209,138,.06);
+}
+.scene-label{
+  position:absolute;
+  z-index:6;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 8px;
+  border:1px solid rgba(177,211,234,.2);
+  border-radius:6px;
+  background:rgba(4,13,23,.7);
+  color:#e8f3fa;
+  font-size:10px;
+  line-height:1.2;
+  letter-spacing:.025em;
+  white-space:nowrap;
+  pointer-events:none;
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  transform:translate(-50%,-50%);
+  will-change:left,top;
+}
+.scene-label::before{
+  content:"";
+  width:5px;height:5px;border-radius:50%;
+  background:var(--label-color,var(--cyan));
+  box-shadow:0 0 9px var(--label-color,var(--cyan));
+  flex:none;
+}
+.scene-label.bow-label{border-color:rgba(255,255,255,.22)}
+.scene-label.sun-label{--label-color:#ffd27a}
+.scene-label.observer-label{--label-color:#8fe3d1}
+.scene-label.axis-label{--label-color:#b5a2ff}
+.scene-label.primary-label{--label-color:#ff7768}
+.scene-label.secondary-label{--label-color:#a798ff}
+#stage[data-view="eye"] .scene-label{display:none}
+
+.toast{
+  position:absolute;
+  left:50%;top:92px;
+  z-index:16;
+  transform:translate(-50%,-8px);
+  padding:8px 15px;
+  border:1px solid rgba(143,227,209,.3);
+  border-radius:999px;
+  background:rgba(4,15,23,.82);
+  color:#dff7f0;
+  font-size:11px;
+  letter-spacing:.04em;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .25s ease,transform .25s ease;
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* loading / error */
+.loading{
+  position:absolute;inset:0;z-index:60;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
+  background:
+    radial-gradient(70% 60% at 50% 45%, rgba(20,55,82,.45), rgba(4,10,18,0) 70%),
+    #040b14;
+  transition:opacity .6s ease, visibility .6s ease;
+}
+.loading.hidden{opacity:0;visibility:hidden;pointer-events:none}
+.loading-ring{
+  width:52px;height:52px;border-radius:50%;
+  background:conic-gradient(from 0deg, rgba(255,255,255,0), #ff8b68, #ffe36a, #6ff0c5, #6fa7ff, rgba(255,255,255,0));
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  animation:spin 1.6s linear infinite;
+}
+.loading-title{
+  font-family:var(--serif);
+  font-size:18px;
+  letter-spacing:.08em;
+  color:#eaf4fb;
+}
+.loading-sub{font-size:10.5px;letter-spacing:.08em;color:#7f9bb0}
+.cdn-message{
+  position:absolute;inset:0;z-index:70;
+  display:none;align-items:center;justify-content:center;padding:22px;
+  background:rgba(3,8,14,.86);
+}
+.cdn-message.show{display:flex}
+.cdn-card{
+  width:min(440px,100%);
+  padding:22px 22px 20px;
+  border:1px solid var(--line-strong);
+  border-radius:16px;
+  background:#0a1a2a;
+  box-shadow:0 22px 70px rgba(0,0,0,.5);
+}
+.cdn-card h3{margin:0 0 8px;font-family:var(--serif);font-size:19px;font-weight:500;letter-spacing:.04em}
+.cdn-card p{margin:0 0 14px;font-size:12px;line-height:1.7;color:var(--muted)}
+.cdn-card code{font-family:var(--mono);font-size:10.5px;color:#ffdc9f}
+.cdn-card button{margin-top:2px}
+
+/* ------------------------------ panel ---------------------------------- */
+#panel{
+  position:relative;
+  z-index:20;
+  flex:0 0 auto;
+  height:clamp(330px,40vh,420px);
+  display:flex;
+  flex-direction:column;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  background:
+    radial-gradient(80% 120% at 10% 0%, rgba(20,58,85,.28), rgba(6,17,28,0) 55%),
+    linear-gradient(180deg,#071522 0%,#050f19 100%);
+  border-top:1px solid rgba(146,202,238,.17);
+  box-shadow:0 -18px 46px rgba(0,0,0,.28);
+}
+#panel::before{
+  content:"";
+  position:absolute;left:0;right:0;top:-1px;height:2px;
+  background:linear-gradient(90deg, rgba(143,227,209,0) 0%, #6a8cff 17%, #56c8ff 34%, #6cf0c3 49%, #f5e266 66%, #ff9a58 82%, rgba(255,108,80,0) 100%);
+  opacity:.78;
+  pointer-events:none;
+}
+.panel-top{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:11px 24px 7px;
+  min-width:0;
+}
+.pt-title{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--serif);
+  font-size:17px;
+  letter-spacing:.07em;
+  color:#edf6fc;
+  white-space:nowrap;
+}
+.pt-live{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--mint);
+  box-shadow:0 0 0 3px rgba(143,227,209,.1),0 0 11px rgba(143,227,209,.7);
+}
+.pt-mode{
+  min-width:0;
+  padding-left:14px;
+  border-left:1px solid var(--line);
+  font-size:10.5px;
+  line-height:1.35;
+  color:#b7cde0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.pt-note{
+  margin-left:auto;
+  flex:none;
+  font-family:var(--mono);
+  font-size:9px;
+  letter-spacing:.04em;
+  color:#647f93;
+  white-space:nowrap;
+}
+.panel-scroll{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
+  padding:1px 24px 5px;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(124,165,193,.4) transparent;
+}
+.panel-scroll::-webkit-scrollbar{width:8px}
+.panel-scroll::-webkit-scrollbar-thumb{background:rgba(124,165,193,.35);border-radius:99px;border:2px solid #06111c}
+.panel-scroll::-webkit-scrollbar-track{background:transparent}
+.cards{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
+  align-items:stretch;
+}
+.card{
+  position:relative;
+  min-width:0;
+  padding:12px 14px 11px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:linear-gradient(155deg,var(--card) 0%,var(--card-2) 100%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.03), 0 8px 24px rgba(0,0,0,.08);
+  overflow:hidden;
+}
+.card::before{
+  content:"";
+  position:absolute;left:14px;right:14px;top:0;height:1px;
+  background:linear-gradient(90deg, rgba(255,255,255,.18), rgba(255,255,255,0));
+}
+.card-head{
+  display:flex;align-items:center;gap:8px;
+  margin-bottom:8px;
+}
+.card-index{
+  font-family:var(--mono);
+  font-size:9px;
+  letter-spacing:.06em;
+  color:var(--warm);
+  opacity:.85;
+  padding-top:2px;
+}
+.card h2{
+  margin:0;
+  font-size:12.5px;
+  font-weight:600;
+  letter-spacing:.055em;
+  color:#e5f0f8;
+}
+.formula{
+  margin:0 0 6px;
+  padding:6px 8px;
+  border-left:2px solid rgba(143,227,209,.46);
+  border-radius:0 6px 6px 0;
+  background:rgba(121,180,218,.055);
+  font-family:var(--mono);
+  font-size:10px;
+  line-height:1.55;
+  color:#d4e6f2;
+  overflow-wrap:anywhere;
+}
+.formula.soft{border-left-color:rgba(255,209,138,.42);color:#c3d6e3}
+.formula + .formula{margin-top:-2px}
+.probe-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-top:8px;
+  font-size:10.5px;
+  color:#a9c0d0;
+}
+.probe-head label{letter-spacing:.03em}
+.probe-head span{font-family:var(--mono);color:#ffe0a8;font-size:10.5px}
+.probe-range{
+  --accent:#ffd18a;
+  width:100%;
+  height:20px;
+  margin:2px 0 0;
+}
+.probe-range::-webkit-slider-runnable-track{
+  height:4px;
+  border-radius:99px;
+  background:linear-gradient(90deg,rgba(255,209,138,.72) var(--fill,65%),rgba(255,255,255,.13) var(--fill,65%));
+}
+.probe-range::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  width:15px;height:15px;margin-top:-5.5px;
+  border-radius:50%;
+  border:2px solid #ffd18a;
+  background:#f7fcff;
+  box-shadow:0 0 12px rgba(255,209,138,.45);
+}
+.probe-range::-moz-range-track{height:4px;border-radius:99px;background:rgba(255,255,255,.13)}
+.probe-range::-moz-range-progress{height:4px;border-radius:99px;background:rgba(255,209,138,.7)}
+.probe-range::-moz-range-thumb{width:12px;height:12px;border:2px solid #ffd18a;border-radius:50%;background:#f7fcff}
+.spectrum-bar{
+  position:relative;
+  height:8px;
+  margin:2px 0 10px;
+  border-radius:99px;
+  background:var(--spectrum);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.1), 0 0 14px rgba(130,190,255,.11);
+}
+.probe-marker{
+  position:absolute;
+  top:-3px;bottom:-3px;
+  left:65%;
+  width:2px;
+  border-radius:2px;
+  background:#fff;
+  box-shadow:0 0 0 1px rgba(0,0,0,.25), 0 0 10px rgba(255,255,255,.85);
+  transform:translateX(-50%);
+  pointer-events:none;
+}
+.readout-row{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+  margin-top:7px;
+}
+.readout{
+  min-width:0;
+  padding:7px 9px;
+  border:1px solid rgba(145,186,214,.12);
+  border-radius:9px;
+  background:rgba(3,12,20,.42);
+}
+.readout small{
+  display:block;
+  margin-bottom:3px;
+  font-size:9.5px;
+  line-height:1.35;
+  color:#8fa9bc;
+}
+.readout strong{
+  display:block;
+  font-family:var(--mono);
+  font-size:17px;
+  font-weight:500;
+  line-height:1.15;
+  color:#f2fbff;
+  letter-spacing:-.02em;
+  white-space:nowrap;
+}
+.readout strong.small{font-size:14px;line-height:1.3;white-space:normal}
+.tiny{
+  font-size:9.5px;
+  line-height:1.55;
+  color:#819cb0;
+}
+.probe-detail{margin-top:8px}
+
+/* bow rows */
+.bow-block{margin-top:8px}
+.bow-block + .bow-block{margin-top:10px;padding-top:9px;border-top:1px solid rgba(145,186,214,.1)}
+.bow-title{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  margin-bottom:5px;
+  font-size:11px;
+  color:#e5f1f8;
+}
+.bow-title span{font-weight:600;letter-spacing:.03em}
+.bow-title em{
+  font-style:normal;
+  font-size:9.5px;
+  color:#a9c0d0;
+  padding:2px 6px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  white-space:nowrap;
+}
+.bow-scale{display:flex;align-items:center;gap:7px}
+.bow-scale span{font-size:8.5px;color:#6e899d;flex:none}
+.bow-bar{
+  flex:1;height:7px;border-radius:99px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);
+}
+.bow-bar.primary{background:linear-gradient(90deg,#8f47ff 0%,#3e6dff 22%,#37cfee 40%,#5ce886 56%,#f5df4b 72%,#ff9f3f 85%,#ff4252 100%)}
+.bow-bar.secondary{background:linear-gradient(90deg,#ff4252 0%,#ff9f3f 17%,#f5df4b 31%,#5ce886 46%,#37cfee 61%,#3e6dff 79%,#8f47ff 100%)}
+.bow-metrics{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+  margin-top:6px;
+}
+.bow-metrics small{display:block;font-size:9px;color:#829caf;margin-bottom:2px;letter-spacing:.02em}
+.bow-metrics span{display:block;font-family:var(--mono);font-size:9.5px;line-height:1.55;color:#a9c1d3}
+.bow-metrics b{font-weight:500;color:#eef9ff}
+.formula-note{margin-top:8px}
+
+/* visibility card */
+.mode-banner{
+  display:flex;align-items:flex-start;gap:9px;
+  margin-bottom:7px;
+  padding:7px 9px;
+  border:1px solid rgba(143,227,209,.2);
+  border-radius:10px;
+  background:linear-gradient(120deg,rgba(23,73,80,.35),rgba(8,22,36,.42));
+}
+.mb-dot{
+  flex:none;width:7px;height:7px;margin-top:5px;border-radius:50%;
+  background:var(--mint);
+  box-shadow:0 0 0 3px rgba(143,227,209,.1),0 0 12px rgba(143,227,209,.6);
+}
+.mb-dot.warn{background:var(--warn);box-shadow:0 0 0 3px rgba(255,207,122,.1),0 0 12px rgba(255,207,122,.55)}
+.mb-dot.off{background:var(--danger);box-shadow:0 0 0 3px rgba(255,145,127,.1),0 0 12px rgba(255,145,127,.5)}
+.mode-banner strong{display:block;font-size:11.5px;font-weight:600;color:#f0fafc;letter-spacing:.025em}
+.mode-banner small{display:block;margin-top:2px;font-size:9.5px;line-height:1.5;color:#a9c2d3}
+.criteria{display:grid;gap:4px;margin-bottom:7px}
+.criterion{
+  display:grid;
+  grid-template-columns:auto 1fr auto;
+  align-items:center;
+  gap:7px;
+  padding:4px 8px;
+  border:1px solid rgba(145,186,214,.11);
+  border-radius:8px;
+  background:rgba(3,12,20,.32);
+  font-size:10px;
+}
+.criterion > span{color:#90aabd;white-space:nowrap}
+.criterion b{
+  font-family:var(--mono);
+  font-weight:400;
+  font-size:9.8px;
+  color:#dcecf6;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.tag{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:2px 6px;
+  border-radius:999px;
+  font-style:normal;
+  font-size:9px;
+  line-height:1.35;
+  white-space:nowrap;
+  border:1px solid transparent;
+}
+.tag.ok{color:#b8f5dc;background:rgba(65,165,127,.14);border-color:rgba(131,226,179,.25)}
+.tag.part{color:#ffe2ae;background:rgba(181,135,57,.14);border-color:rgba(255,207,122,.25)}
+.tag.off{color:#ffc1b6;background:rgba(158,67,56,.15);border-color:rgba(255,145,127,.25)}
+.arc-rows{display:grid;gap:3px;margin-bottom:6px}
+.arc-row{
+  display:flex;align-items:center;gap:7px;flex-wrap:wrap;
+  padding:4px 8px;
+  border-radius:8px;
+  background:rgba(3,12,20,.27);
+  border:1px solid rgba(145,186,214,.08);
+  font-size:9.5px;
+  color:#9eb8ca;
+  line-height:1.45;
+}
+.arc-row .as-name{color:#e6f2f9;font-weight:600;font-size:10px;white-space:nowrap}
+.arc-row .as-reason{min-width:0;flex:1;overflow-wrap:anywhere}
+.mini-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px;
+}
+.mini-grid .readout{padding:5px 8px}
+.mini-grid .readout strong{font-size:14px;line-height:1.25;white-space:normal}
+.mini-grid .readout span{display:block;margin-top:2px;font-size:8.8px;color:#738ea2;line-height:1.4}
+
+/* scale / brightness card */
+.factor-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:7px 12px;
+  margin-top:9px;
+}
+.factor{min-width:0}
+.factor .f-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
+.factor span{font-size:9.5px;color:#8fa9bc;white-space:nowrap}
+.factor b{font-family:var(--mono);font-weight:400;font-size:10px;color:#e8f4fb;white-space:nowrap}
+.meter{
+  height:4px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;
+}
+.meter i{
+  display:block;height:100%;width:100%;border-radius:inherit;
+  background:linear-gradient(90deg,#7cd3ff,#8fe3d1);
+  transition:width .25s ease, background .25s ease;
+}
+.meter.cloud i{background:linear-gradient(90deg,#91b6dd,#e4eef4)}
+.meter.dust i{background:linear-gradient(90deg,#b49a7d,#d9c3a4)}
+.meter.total i{background:var(--spectrum)}
+.param-chips{
+  display:flex;flex-wrap:wrap;gap:5px;
+  margin-top:9px;
+}
+.chip{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 6px;
+  border:1px solid rgba(145,186,214,.13);
+  border-radius:5px;
+  background:rgba(3,12,20,.3);
+  font-family:var(--mono);
+  font-size:9px;
+  line-height:1.5;
+  color:#a7c0d2;
+  white-space:nowrap;
+}
+.chip b{font-weight:500;color:#e4f1f9}
+.scale-note{margin-top:8px}
+
+/* -------------------------- floating wheel ------------------------------ */
+/* The wheel is a non-modal, movable tool. The overlay itself is only a
+   transparent stacking layer, so the 3D scene, panel, view toggle and reset
+   button all remain visible/interactive while the wheel is open. */
+.wheel-overlay{
+  position:fixed;
+  inset:0;
+  z-index:100;
+  pointer-events:none;
+  background:none;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+}
+.wheel-shell{
+  --wheel-size:clamp(256px,min(78vw,46dvh,320px),320px);
+  position:fixed;
+  left:0;
+  top:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+  width:var(--wheel-size);
+  padding:0;
+  pointer-events:none;
+  opacity:0;
+  visibility:hidden;
+  transform:translateY(6px) scale(.985);
+  transition:opacity .2s ease, transform .24s cubic-bezier(.2,.8,.2,1), visibility .24s ease;
+}
+.wheel-overlay.open .wheel-shell{opacity:1;visibility:visible;transform:translateY(0) scale(1);}
+.wheel-shell .wheel-head,
+.wheel-shell .wheel,
+.wheel-shell .adjust-card{pointer-events:auto;}
+.wheel-shell.dragging{transition:none;}
+.wheel-shell.dragging .wheel,
+.wheel-shell.dragging .wheel-head{cursor:grabbing;}
+.wheel-head{
+  flex:none;
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  max-width:100%;
+  padding:8px 14px 8px 12px;
+  border:1px solid rgba(166,204,230,.22);
+  border-radius:999px;
+  background:rgba(4,13,23,.8);
+  box-shadow:0 10px 28px rgba(0,0,0,.34);
+  backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  cursor:grab;
+  touch-action:none;
+}
+.wheel-head:active{cursor:grabbing;}
+.wheel-grip{display:grid;grid-template-columns:repeat(2,3px);gap:3px;flex:none;}
+.wheel-grip i{display:block;width:3px;height:3px;border-radius:50%;background:#9ab7cc;}
+.wheel-head-copy{display:flex;flex-direction:column;gap:1px;line-height:1.1;text-align:left;min-width:0;}
+.wheel-head-copy strong{
+  font-family:var(--serif);
+  font-size:15px;
+  font-weight:500;
+  letter-spacing:.09em;
+  color:#f1f9fd;
+  white-space:nowrap;
+}
+.wheel-head-copy small{
+  font-family:var(--mono);
+  font-size:7.5px;
+  letter-spacing:.02em;
+  color:#8faabd;
+  white-space:nowrap;
+}
+.wheel{
+  position:relative;
+  flex:none;
+  width:var(--wheel-size);
+  aspect-ratio:1/1;
+  margin:0 auto;
+  cursor:grab;
+  touch-action:none;
+}
+.wheel::before{
+  content:"";
+  position:absolute;inset:2%;
+  border-radius:50%;
+  border:1px solid rgba(166,205,232,.2);
+  background:
+    radial-gradient(circle at 50% 44%, rgba(5,18,31,.93) 0%, rgba(5,18,31,.84) 56%, rgba(5,18,31,.56) 84%, rgba(5,18,31,.22) 100%);
+  box-shadow:0 20px 52px rgba(0,0,0,.34), inset 0 0 70px rgba(60,137,190,.09);
+  -webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px);
+  pointer-events:none;
+}
+.wheel::after{
+  content:"";
+  position:absolute;inset:19%;
+  border-radius:50%;
+  border:1px solid rgba(152,198,228,.08);
+  pointer-events:none;
+}
+.orbit-btn{
+  --p:50;
+  --accent:#7cc7ff;
+  position:absolute;
+  z-index:2;
+  width:clamp(49px,15.7%,62px);
+  aspect-ratio:1/1;
+  padding:3px;
+  border:0;
+  border-radius:50%;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:1px;
+  background:rgba(7,23,38,.93);
+  color:#e9f3fa;
+  cursor:pointer;
+  transform:translate(-50%,-50%);
+  box-shadow:0 6px 18px rgba(0,0,0,.28);
+  transition:transform .2s ease,background .2s ease,box-shadow .2s ease,opacity .2s ease;
+  touch-action:manipulation;
+}
+.orbit-btn::before{
+  content:"";
+  position:absolute;
+  inset:-3px;
+  border-radius:50%;
+  background:conic-gradient(var(--accent) calc(var(--p) * 1%), rgba(255,255,255,.13) 0);
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  pointer-events:none;
+}
+.orbit-btn:hover{background:#0d2940;transform:translate(-50%,-50%) scale(1.055)}
+.orbit-btn:active{transform:translate(-50%,-50%) scale(.97)}
+.orbit-btn.selected{
+  background:linear-gradient(155deg,#153b56,#0b263b);
+  box-shadow:0 0 0 1px var(--accent), 0 0 0 5px rgba(255,255,255,.035), 0 12px 26px rgba(0,0,0,.36);
+}
+.wheel-shell.adjusting .orbit-btn:not(.selected){opacity:.54}
+.wheel-shell.adjusting .orbit-btn:not(.selected):hover{opacity:.9}
+.ob-name{
+  position:relative;z-index:1;
+  max-width:100%;
+  font-size:clamp(8.5px,.88vw,9.8px);
+  line-height:1.25;
+  letter-spacing:.01em;
+  white-space:nowrap;
+}
+.ob-val{
+  position:relative;z-index:1;
+  max-width:100%;
+  font-family:var(--mono);
+  font-size:clamp(8px,.8vw,9.2px);
+  line-height:1.2;
+  color:#bcd3e3;
+  white-space:nowrap;
+}
+.orbit-btn.selected .ob-val{color:var(--accent)}
+.wheel-center{
+  position:absolute;
+  left:50%;top:50%;
+  z-index:4;
+  width:clamp(60px,20.5%,80px);
+  aspect-ratio:1/1;
+  transform:translate(-50%,-50%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  border:1px solid rgba(185,219,241,.26);
+  border-radius:50%;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(41,86,118,.65) 0%, rgba(8,25,41,.97) 62%),
+    #071725;
+  color:#eff8fd;
+  cursor:pointer;
+  box-shadow:0 0 0 5px rgba(5,17,29,.75), 0 0 0 6px rgba(150,194,224,.11), 0 14px 34px rgba(0,0,0,.42), inset 0 0 26px rgba(99,178,233,.1);
+  transition:transform .2s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease;
+  touch-action:manipulation;
+}
+.wheel-center::before{
+  content:"";
+  position:absolute;inset:-7px;
+  border-radius:50%;
+  border:1px solid rgba(152,198,228,.1);
+  pointer-events:none;
+}
+.wheel-center:hover{border-color:rgba(255,209,138,.55);background:radial-gradient(circle at 50% 38%, rgba(65,94,114,.7) 0%, rgba(10,27,43,.98) 62%)}
+.wheel-center:active{transform:translate(-50%,-50%) scale(.96)}
+.wheel-center.confirm{border-color:rgba(143,227,209,.55);background:radial-gradient(circle at 50% 38%, rgba(30,92,91,.72) 0%, rgba(7,30,38,.98) 62%)}
+.wc-icon{
+  position:relative;
+  display:block;
+  width:15px;height:15px;
+  opacity:.92;
+}
+.wc-icon::before,.wc-icon::after{
+  content:"";
+  position:absolute;left:50%;top:50%;
+  width:15px;height:1.5px;
+  border-radius:2px;
+  background:#eff8fd;
+  transform:translate(-50%,-50%) rotate(45deg);
+}
+.wc-icon::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.wc-label{
+  font-size:clamp(9.5px,1.05vw,11px);
+  letter-spacing:.1em;
+  color:#eaf5fb;
+}
+.adjust-card{
+  --accent:#7cc7ff;
+  width:var(--wheel-size);
+  margin-top:0;
+  padding:14px 15px 13px;
+  border:1px solid rgba(156,198,226,.19);
+  border-radius:16px;
+  background:
+    radial-gradient(120% 120% at 0% 0%, rgba(38,91,126,.23), rgba(8,24,39,0) 56%),
+    linear-gradient(160deg,rgba(10,28,45,.98),rgba(5,17,29,.99));
+  box-shadow:0 22px 60px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.05);
+  text-align:left;
+  animation:adjust-in .25s ease both;
+}
+.ac-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+.ac-kicker{
+  font-family:var(--mono);
+  font-size:8.5px;
+  letter-spacing:.17em;
+  color:#7e9ab0;
+  text-transform:uppercase;
+  margin-bottom:3px;
+}
+.ac-title{margin:0;font-family:var(--serif);font-size:18px;font-weight:500;letter-spacing:.05em;color:#eff8fd}
+.ac-value{
+  flex:none;
+  font-family:var(--mono);
+  font-size:clamp(21px,2.6vw,27px);
+  font-weight:500;
+  line-height:1;
+  letter-spacing:-.03em;
+  color:var(--accent);
+  white-space:nowrap;
+  text-shadow:0 0 22px rgba(255,255,255,.09);
+}
+.ac-hint{margin:7px 0 9px;font-size:10.5px;line-height:1.55;color:#a9c2d4}
+.ac-controls{display:flex;align-items:center;gap:9px;--fill:50%}
+.ac-step{
+  flex:none;
+  width:34px;height:34px;
+  border:1px solid rgba(155,197,225,.2);
+  border-radius:50%;
+  background:rgba(3,13,23,.55);
+  color:#e6f2fa;
+  font-family:var(--mono);
+  font-size:18px;
+  line-height:1;
+  cursor:pointer;
+  transition:border-color .18s ease,background .18s ease,color .18s ease;
+  touch-action:manipulation;
+}
+.ac-step:hover{border-color:var(--accent);color:var(--accent);background:rgba(20,46,66,.65)}
+.ac-slider{
+  flex:1 1 auto;
+  min-width:0;
+  height:34px;
+  margin:0;
+  -webkit-appearance:none;
+  appearance:none;
+  background:transparent;
+  cursor:pointer;
+}
+.ac-slider::-webkit-slider-runnable-track{
+  height:6px;
+  border-radius:99px;
+  background:linear-gradient(90deg, var(--accent) var(--fill,50%), rgba(255,255,255,.13) var(--fill,50%));
+}
+.ac-slider::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  width:24px;height:24px;
+  margin-top:-9px;
+  border-radius:50%;
+  border:3px solid var(--accent);
+  background:#f6fcff;
+  box-shadow:0 0 0 4px rgba(255,255,255,.05), 0 0 18px rgba(255,255,255,.16);
+  transition:transform .15s ease;
+}
+.ac-slider:hover::-webkit-slider-thumb{transform:scale(1.08)}
+.ac-slider::-moz-range-track{height:6px;border-radius:99px;background:rgba(255,255,255,.13)}
+.ac-slider::-moz-range-progress{height:6px;border-radius:99px;background:var(--accent)}
+.ac-slider::-moz-range-thumb{width:18px;height:18px;border:3px solid var(--accent);border-radius:50%;background:#f6fcff}
+.ac-range{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-top:2px;padding:0 43px;
+  font-family:var(--mono);
+  font-size:9px;
+  color:#6e899e;
+}
+.ac-binary{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.ac-bin-btn{
+  padding:10px 12px;
+  border:1px solid rgba(156,198,226,.18);
+  border-radius:11px;
+  background:rgba(3,13,23,.42);
+  color:#b9d0e1;
+  font-size:12.5px;
+  letter-spacing:.08em;
+  cursor:pointer;
+  transition:all .2s ease;
+  touch-action:manipulation;
+}
+.ac-bin-btn:hover{border-color:rgba(156,198,226,.4);background:rgba(15,39,60,.62)}
+.ac-bin-btn.active{
+  border-color:var(--accent);
+  background:linear-gradient(155deg,rgba(255,255,255,.1),rgba(255,255,255,.03));
+  color:#f6fcff;
+  box-shadow:0 0 0 1px var(--accent), inset 0 0 20px rgba(255,255,255,.04);
+}
+.ac-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap;
+  margin-top:10px;padding-top:9px;
+  border-top:1px solid rgba(145,186,214,.1);
+  font-size:9px;
+  line-height:1.4;
+  color:#748fa4;
+}
+.ac-foot kbd{
+  font-family:var(--mono);
+  font-size:9px;
+  color:#c8dce9;
+  padding:1px 5px;
+  border:1px solid rgba(145,186,214,.16);
+  border-radius:4px;
+  background:rgba(3,12,20,.35);
+}
+
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes hint-pulse{0%,100%{opacity:.45;transform:scale(.8)}50%{opacity:1;transform:scale(1)}}
+@keyframes adjust-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+
+/* --------------------------- responsive -------------------------------- */
+@media (max-width:1240px){
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #panel{height:clamp(370px,45vh,520px)}
+  .hud-left{max-width:min(540px,58vw)}
+  .scene-label{font-size:9.5px;padding:3px 7px}
+}
+@media (max-width:900px){
+  .stage-header{padding:14px 16px 26px}
+  .panel-top{padding:10px 16px 7px}
+  .panel-scroll{padding:2px 16px 14px}
+  .hud-left{left:16px;bottom:14px;max-width:min(72vw,500px)}
+  .stage-hint{right:16px;bottom:14px}
+  .pt-note{display:none}
+  .brand p{font-size:10.5px}
+}
+@media (max-width:1024px){
+  /* On tablets / small laptops the macro scene gets the full lower stage;
+     the mode is already shown by the active view button and the panel bar. */
+  #stage[data-view="macro"] .hud-left .view-badge{display:none}
+  #stage[data-view="macro"] .hud-left{left:16px;right:16px;bottom:10px;max-width:none}
+  #stage[data-view="macro"] .legend{flex-wrap:nowrap;padding:5px 8px;font-size:8.6px;gap:4px 10px}
+  #stage[data-view="macro"] .legend .legend-pct{display:none}
+  #stage[data-view="macro"] .stage-hint{display:none}
+}
+@media (max-width:760px){
+  .stage-header{
+    padding:10px 12px 22px;
+    flex-wrap:wrap;
+    align-items:flex-start;
+    gap:8px 10px;
+  }
+  .brand{flex:1 1 150px;max-width:none}
+  .brand-kicker{font-size:8px;margin-bottom:4px;gap:6px}
+  .brand-kicker::before{width:20px}
+  .brand h1{font-size:20px;letter-spacing:.03em}
+  .brand p{display:none}
+  .stage-controls{flex:1 1 auto;align-items:flex-end;gap:6px}
+  .view-toggle{padding:3px;border-radius:14px}
+  .view-toggle button{min-width:0;padding:6px 10px 5px;font-size:11px;border-radius:11px}
+  .view-toggle button small{font-size:7.5px;letter-spacing:.03em}
+  .action-row{gap:6px}
+  .ghost-btn{padding:6px 10px;font-size:10px}
+  .hud-left{left:12px;bottom:12px;max-width:calc(100vw - 24px)}
+  .view-badge{padding:8px 11px 9px;max-width:100%}
+  .view-badge strong{font-size:11px}
+  .view-badge small{font-size:9.5px}
+  .vb-mobile-hint{
+    display:flex;align-items:center;gap:6px;
+    margin-top:5px;padding-top:5px;
+    border-top:1px solid rgba(145,186,214,.12);
+    font-size:9.5px;line-height:1.4;
+    letter-spacing:.02em;color:#ffd9a2;
+  }
+  .stage-hint{
+    display:none;
+  }
+  .stage-hint .hint-long{display:none}
+  .hint-ring{width:17px;height:17px}
+  .hint-ring::after{inset:5px}
+  .legend{font-size:9px;gap:6px 10px;padding:6px 9px}
+  .legend .legend-pct{padding-left:0;border-left:0;flex-basis:100%;margin-top:-2px}
+  /* In macro view the globe needs the lower stage: keep only a compact
+     legend on phones, and let the header toggle + panel top carry the mode. */
+  #stage[data-view="macro"] .hud-left .view-badge{display:none}
+  #stage[data-view="macro"] .hud-left{left:12px;right:12px;bottom:9px;max-width:none}
+  #stage[data-view="macro"] .legend{flex-wrap:nowrap;padding:5px 8px;font-size:8.3px;gap:4px 9px}
+  #stage[data-view="macro"] .legend .legend-pct{display:none}
+  .scene-label{font-size:9px;padding:3px 6px;gap:4px}
+  #panel{height:46vh;height:46dvh;min-height:280px}
+  .cards{grid-template-columns:1fr;gap:9px}
+  .panel-top{padding:9px 12px 6px;gap:9px}
+  .pt-title{font-size:15px}
+  .pt-mode{font-size:9.5px;padding-left:9px;white-space:normal;line-height:1.35}
+  .panel-scroll{padding:2px 12px 14px}
+  .card{padding:12px 12px 11px}
+  .formula{font-size:9.5px}
+  .readout strong{font-size:16px}
+  .wheel-head{padding:7px 12px 7px 10px;gap:8px}
+  .wheel-head-copy strong{font-size:14px}
+  /* After a variable is picked on a phone, collapse the ring to just the
+     center confirm button above the slider. This keeps the wheel+card over
+     the lower panel, leaving the whole 3D view uncovered. */
+  .wheel-shell.adjusting .wheel{width:70px;}
+  .wheel-shell.adjusting .orbit-btn{display:none;}
+  .wheel-shell.adjusting .wheel::before{inset:0;border-color:rgba(166,205,232,.3);}
+  .adjust-card{padding:13px 14px 12px;border-radius:16px}
+  .ac-hint{font-size:10.5px;margin-bottom:9px}
+  .ac-title{font-size:17px}
+  .ac-foot{font-size:9px}
+  .toast{top:78px;font-size:10px}
+}
+@media (max-width:430px){
+  .stage-controls{flex:1 1 100%;align-items:stretch;flex-direction:row;flex-wrap:wrap;justify-content:space-between}
+  .view-toggle{flex:1 1 auto;justify-content:center}
+  .view-toggle button{flex:1;padding-left:7px;padding-right:7px}
+  .action-row{flex:0 1 auto}
+  .ghost-btn{padding:6px 8px;font-size:9.5px}
+  .brand h1{font-size:19px}
+}
+@media (max-height:620px) and (min-width:761px){
+  #panel{height:44vh;min-height:260px}
+  .stage-header{padding-top:10px}
+  .brand h1{font-size:24px}
+  .brand p{display:none}
+  .panel-top{padding-top:8px;padding-bottom:6px}
+}
+@media (max-height:700px) and (max-width:760px){
+  #panel{height:44dvh}
+}
+/* Short landscape phones: keep a usable stage by letting the panel scroll. */
+@media (max-height:560px) and (orientation:landscape){
+  #panel{height:43dvh !important;min-height:0 !important}
+  .stage-header{padding:7px 14px 14px}
+  .brand-kicker,.brand p{display:none}
+  .brand h1{font-size:20px}
+  .stage-controls{flex-direction:row;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+  .view-toggle{padding:3px}
+  .view-toggle button{padding:5px 10px 4px;font-size:11px}
+  .view-toggle button small{display:none}
+  .ghost-btn{padding:6px 10px;font-size:10px}
+  .stage-hint{display:none}
+  .hud-left{display:none}
+  .view-badge{padding:6px 10px}
+  .view-badge small,.vb-mobile-hint{display:none}
+  .legend{padding:5px 8px;font-size:8.5px;gap:4px 10px}
+  .legend .legend-pct{display:none}
+  .panel-top{padding:6px 14px 5px}
+  .panel-scroll{padding:0 14px 8px}
+  .wheel-shell{
+    max-height:calc(100vh - 16px);
+    max-height:calc(100dvh - 16px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding-bottom:4px;
+    scrollbar-width:thin;
+  }
+  .wheel-overlay.open .wheel-shell{pointer-events:auto;}
+  .adjust-card{padding:11px 14px 10px}
+}
+@media (max-height:560px) and (orientation:landscape) and (min-width:761px){
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (prefers-reduced-motion:reduce){
+  .hint-ring::after{animation:none}
+  .loading-ring{animation-duration:3.5s}
+  *{scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage" data-view="eye" aria-label="霓与虹的三维场景">
+    <canvas id="gl" aria-label="三维光学场景画布"></canvas>
+    <div class="stage-vignette" aria-hidden="true"></div>
+
+    <header class="stage-header">
+      <div class="brand">
+        <div class="brand-kicker">ATMOSPHERIC OPTICS · λ 408–680 nm</div>
+        <h1>霓与虹的折射模型</h1>
+        <p>空气—水界面的色散 · 最小偏向角 · 可观测虹弧</p>
+      </div>
+      <div class="stage-controls">
+        <div class="view-toggle" role="group" aria-label="切换视角">
+          <button type="button" id="viewEye" class="active" aria-pressed="true">
+            <span>人眼视角</span><small>可观测霓虹</small>
+          </button>
+          <button type="button" id="viewMacro" aria-pressed="false">
+            <span>宏观视角</span><small>实际几何</small>
+          </button>
+        </div>
+        <div class="action-row">
+          <button type="button" id="wheelOpenBtn" class="ghost-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="wheelShell">
+            <span class="btn-dot" aria-hidden="true"></span>参数轮盘
+          </button>
+          <button type="button" id="resetBtn" class="ghost-btn accent">重置到理想态</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="hud-left">
+      <div class="view-badge">
+        <span class="vb-dot" id="vbDot" aria-hidden="true"></span>
+        <div>
+          <strong id="vbTitle">人眼视角 · 可观测霓虹</strong>
+          <small id="vbSub">太阳在背后 · 仅显示落在可观测视锥内的弧段</small>
+          <span class="vb-mobile-hint">长按 0.4 s · 呼出参数轮盘</span>
+        </div>
+      </div>
+      <div class="legend" id="macroLegend" aria-label="宏观视角图例">
+        <span><i class="lg-solid" aria-hidden="true"></i>可观测弧段</span>
+        <span><i class="lg-ghost" aria-hidden="true"></i>不可观测几何（地平线下 / 被遮挡）</span>
+        <span class="legend-pct" id="legendPct">主虹 可观测 · 副虹 可观测</span>
+      </div>
+    </div>
+
+    <div class="stage-hint" aria-hidden="true">
+      <span class="hint-ring"></span>
+      <span>长按 <span class="hint-key">0.4 s</span><span class="hint-long"> 呼出参数轮盘 · 拖动环视</span></span>
+    </div>
+
+    <div class="scene-label sun-label" id="lblSun">太阳 · 平行光</div>
+    <div class="scene-label observer-label" id="lblObserver">观察者 / 人眼</div>
+    <div class="scene-label primary-label bow-label" id="lblPrimary">主虹 k=1</div>
+    <div class="scene-label secondary-label bow-label" id="lblSecondary">副虹 k=2</div>
+    <div class="scene-label axis-label" id="lblAxis">反日轴 · 反日点</div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <div class="loading" id="loading">
+      <div class="loading-ring" aria-hidden="true"></div>
+      <div class="loading-title">正在生成三维光学场景</div>
+      <div class="loading-sub" id="loadingSub">程序化地球 · 云层 · 水滴 · 双虹视锥</div>
+    </div>
+    <div class="cdn-message" id="cdnFail" role="alert">
+      <div class="cdn-card">
+        <h3>Three.js 未能从 CDN 加载</h3>
+        <p>本页需要联网获取 Three.js（其余代码、图形与贴图均在本地生成）。请检查网络后重试。CDN 列表：<code>jsDelivr / unpkg / cdnjs</code>。</p>
+        <button type="button" id="cdnRetry" class="ghost-btn accent">重新加载 Three.js</button>
+      </div>
+    </div>
+  </main>
+
+  <section id="panel" aria-label="实时物理量面板">
+    <div class="panel-top">
+      <div class="pt-title"><span class="pt-live" aria-hidden="true"></span>实时物理量</div>
+      <div class="pt-mode" id="panelView">当前：人眼视角 · 仅显示可观测霓虹弧段</div>
+      <div class="pt-note">n(λ) Cauchy 近似 · R<sub>E</sub> = 6371 km · 408–680 nm</div>
+    </div>
+    <div class="panel-scroll">
+      <div class="cards">
+
+        <article class="card">
+          <div class="card-head"><span class="card-index">01</span><h2>色散与斯涅尔定律</h2></div>
+          <div class="formula">n<sub>1</sub> sin i = n<sub>2</sub> sin r　(n<sub>1</sub> = 1，n<sub>2</sub> = n(λ))</div>
+          <div class="formula soft">n(λ) = 1.324 + 3.1×10<sup>−3</sup> / λ<sup>2</sup>　(λ / μm)</div>
+          <div class="probe-head">
+            <label for="probeRange">探针波长 λ</label>
+            <span id="probeOut">589 nm</span>
+          </div>
+          <input id="probeRange" class="probe-range" type="range" min="408" max="680" step="1" value="589" aria-label="探针波长">
+          <div class="spectrum-bar" aria-hidden="true"><span class="probe-marker" id="probeMarker"></span></div>
+          <div class="readout-row">
+            <div class="readout">
+              <small>n(λ)</small>
+              <strong id="nVal">1.33294</strong>
+            </div>
+            <div class="readout">
+              <small>r<sub>1</sub> = arcsin(sin i<sub>1</sub> / n)</small>
+              <strong id="rVal">40.23°</strong>
+            </div>
+          </div>
+          <div class="tiny probe-detail" id="probeDetail">主虹 i₁ = 59.41° → r₁ = 40.23° → δ₁ = 137.91°；副虹 i₂ = 71.84° → r₂ = 45.47° → δ₂ = 230.87°</div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><span class="card-index">02</span><h2>最小偏向角与双虹</h2></div>
+          <div class="formula" title="k 为水滴内部反射次数：主虹 k=1，副虹 k=2；采用标准 k 次内反射偏向角形式。">δ<sub>k</sub>(i,λ) = kπ + 2i − 2(k+1)r<sub>k</sub></div>
+          <div class="formula soft" title="标准极小偏向条件：cos²i = (n²−1)/(k(k+2))；主虹约 42.4°，副虹约 50.3°–53.4°。">cos i<sub>k</sub>* = √((n<sup>2</sup>−1) / (k(k+2)))</div>
+          <div class="bow-block">
+            <div class="bow-title"><span>主虹 k=1</span><em>外红内紫</em></div>
+            <div class="bow-scale"><span>内</span><div class="bow-bar primary"></div><span>外</span></div>
+            <div class="bow-metrics">
+              <div>
+                <small>红端 · 680 nm</small>
+                <span>δ <b id="pDeltaRed">137.53°</b></span>
+                <span>ρ <b id="pRhoRed">42.39°</b></span>
+              </div>
+              <div>
+                <small>紫端 · 408 nm</small>
+                <span>δ <b id="pDeltaViolet">139.30°</b></span>
+                <span>ρ <b id="pRhoViolet">40.72°</b></span>
+              </div>
+            </div>
+          </div>
+          <div class="bow-block">
+            <div class="bow-title"><span>副虹 k=2</span><em>外紫内红</em></div>
+            <div class="bow-scale"><span>内</span><div class="bow-bar secondary"></div><span>外</span></div>
+            <div class="bow-metrics">
+              <div>
+                <small>红端 · 680 nm</small>
+                <span>δ <b id="sDeltaRed">230.31°</b></span>
+                <span>ρ <b id="sRhoRed">50.31°</b></span>
+              </div>
+              <div>
+                <small>紫端 · 408 nm</small>
+                <span>δ <b id="sDeltaViolet">233.42°</b></span>
+                <span>ρ <b id="sRhoViolet">53.42°</b></span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><span class="card-index">03</span><h2>可见性 · 观察者</h2></div>
+          <div class="mode-banner" id="modeBanner">
+            <span class="mb-dot" id="mbDot" aria-hidden="true"></span>
+            <div>
+              <strong id="modeBannerTitle">人眼视角 · 可观测霓虹</strong>
+              <small id="modeBannerSub">仅显示视锥内、地平线 / 地形 / 云层未遮挡的弧段</small>
+            </div>
+          </div>
+          <div class="criteria">
+            <div class="criterion">
+              <span>主虹判据</span>
+              <b id="critPrimary">h⊙ 20.0° &lt; 42.4°</b>
+              <em class="tag ok" id="critPrimaryTag">通过</em>
+            </div>
+            <div class="criterion">
+              <span>副虹判据</span>
+              <b id="critSecondary">h⊙ 20.0° &lt; 53.4°</b>
+              <em class="tag ok" id="critSecondaryTag">通过</em>
+            </div>
+          </div>
+          <div class="arc-rows">
+            <div class="arc-row">
+              <span class="as-name">主虹</span>
+              <span class="tag ok" id="bowPrimaryTag">可观测</span>
+              <span class="as-reason" id="bowPrimaryReason">可见弧段 100%</span>
+            </div>
+            <div class="arc-row">
+              <span class="as-name">副虹</span>
+              <span class="tag ok" id="bowSecondaryTag">可观测</span>
+              <span class="as-reason" id="bowSecondaryReason">可见弧段 100%</span>
+            </div>
+          </div>
+          <div class="mini-grid">
+            <div class="readout">
+              <small>地平线俯角 γ</small>
+              <strong id="gammaVal">0.00°</strong>
+              <span>γ = arccos(R<sub>E</sub> / (R<sub>E</sub> + h))</span>
+            </div>
+            <div class="readout">
+              <small>弧段残留比例</small>
+              <strong id="arcFrac">主 100% · 副 100%</strong>
+              <span>遮挡后；亮度另见状态</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><span class="card-index">04</span><h2>空间尺度 · 亮度因子</h2></div>
+          <div class="formula">R<sub>bow</sub> ≈ L tan α　(α = 虹半径 ρ<sub>k</sub>(λ))</div>
+          <div class="readout-row">
+            <div class="readout">
+              <small>主虹物理半径 · 红 / 紫</small>
+              <strong class="small" id="rPrimary">0.91 / 0.86 km</strong>
+            </div>
+            <div class="readout">
+              <small>副虹物理半径 · 红 / 紫</small>
+              <strong class="small" id="rSecondary">1.21 / 1.34 km</strong>
+            </div>
+          </div>
+          <div class="factor-grid">
+            <div class="factor">
+              <div class="f-head"><span>云层透射</span><b id="fCloud">1.00</b></div>
+              <div class="meter cloud"><i id="mCloud"></i></div>
+            </div>
+            <div class="factor">
+              <div class="f-head"><span>灰尘透射</span><b id="fDust">1.00</b></div>
+              <div class="meter dust"><i id="mDust"></i></div>
+            </div>
+            <div class="factor">
+              <div class="f-head"><span>水滴供给</span><b id="fSupply">1.00</b></div>
+              <div class="meter"><i id="mSupply"></i></div>
+            </div>
+            <div class="factor">
+              <div class="f-head"><span>阳光强度</span><b id="fSun">1.00×</b></div>
+              <div class="meter"><i id="mSun"></i></div>
+            </div>
+            <div class="factor">
+              <div class="f-head"><span>综合亮度</span><b id="fTotal">1.00</b></div>
+              <div class="meter total"><i id="mTotal"></i></div>
+            </div>
+            <div class="factor">
+              <div class="f-head"><span>太阳角直径</span><b id="fSunDiam">0.00°</b></div>
+              <div class="meter"><i id="mSunDiam"></i></div>
+            </div>
+          </div>
+          <div class="param-chips" id="paramChips"></div>
+          <div class="tiny scale-note" id="scaleNote">L 只缩放虹的物理半径 R<sub>bow</sub>，不改变视角；宏观场景采用示意尺度，角度与遮挡关系按模型计算。</div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- The floating parameter wheel: opened by a 0.4 s long press or the header
+     button. It is non-modal, movable and never dims the 3D scene. -->
+<div class="wheel-overlay" id="wheelOverlay" aria-hidden="true">
+  <div class="wheel-shell" id="wheelShell" role="dialog" aria-modal="false" aria-labelledby="wheelTitle">
+    <div class="wheel-head" id="wheelDrag" title="按住拖动参数轮盘">
+      <span class="wheel-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <div class="wheel-head-copy">
+        <strong id="wheelTitle">参数轮盘</strong>
+        <small>拖动移动 · 调整时实时预览</small>
+      </div>
+    </div>
+    <div class="wheel" id="wheel">
+      <div id="orbitButtons"></div>
+      <button type="button" class="wheel-center" id="wheelCenter" aria-label="关闭参数轮盘">
+        <span class="wc-icon" aria-hidden="true"></span>
+        <span class="wc-label" id="wheelCenterLabel">关闭</span>
+      </button>
+    </div>
+    <div class="adjust-card" id="adjustCard" hidden></div>
+  </div>
+</div>
+
+<script>
+/* The application is booted after Three.js loads from one of the CDNs below. */
+(function () {
+  'use strict';
+
+  var CDN_URLS = [
+    'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+    'https://unpkg.com/three@0.128.0/build/three.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'
+  ];
+  var cdnIndex = 0;
+  var booted = false;
+
+  function showCdnError() {
+    var el = document.getElementById('cdnFail');
+    var loading = document.getElementById('loading');
+    if (el) el.classList.add('show');
+    if (loading) loading.classList.add('hidden');
+  }
+
+  function loadThree() {
+    var cdnFail = document.getElementById('cdnFail');
+    if (cdnFail) cdnFail.classList.remove('show');
+    if (cdnIndex >= CDN_URLS.length) {
+      showCdnError();
+      return;
+    }
+    var s = document.createElement('script');
+    s.src = CDN_URLS[cdnIndex++];
+    s.async = false;
+    s.onload = function () {
+      if (window.THREE) {
+        if (!booted) {
+          booted = true;
+          try {
+            window.__bootRainbowApp();
+          } catch (err) {
+            console.error(err);
+            var loading = document.getElementById('loading');
+            if (loading) {
+              loading.querySelector('.loading-title').textContent = '场景初始化失败';
+              loading.querySelector('.loading-sub').textContent = '请使用较新的桌面或移动浏览器并确认 WebGL 可用';
+            }
+          }
+        }
+      } else {
+        loadThree();
+      }
+    };
+    s.onerror = loadThree;
+    document.head.appendChild(s);
+  }
+
+  var retry = document.getElementById('cdnRetry');
+  if (retry) {
+    retry.addEventListener('click', function () {
+      cdnIndex = 0;
+      loadThree();
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', loadThree);
+  } else {
+    loadThree();
+  }
+})();
+</script>
+
+<script>
+/* =========================================================================
+   霓与虹的折射模型 — application
+   -------------------------------------------------------------------------
+   Conventions
+   · Local frame at the observer's eye: +Y up, +Z toward the anti-solar
+     azimuth (the observer faces +Z), +X to the observer's right.
+   · Sun direction s = (0, sin h, -cos h); anti-solar axis a = -s.
+   · A point on a bow ring is at angular radius rho from a:
+         dir = a cos(rho) + [b cos(phi) + x sin(phi)] sin(rho)
+     with b = (0, cos h, sin h). At phi = 0 this is the top of the bow.
+   · The k-reflection deviation and stationary condition used here are the
+     standard geometric-optics results:
+         delta_k(i) = k*pi + 2i - 2(k+1)r
+         cos(i*)    = sqrt((n^2 - 1) / (k(k+2)))
+     which give 42.4 deg (primary) and 50.3–53.4 deg (secondary) for water.
+   · Angles are exact in both camera views. Scene distances are compressed
+     for visibility (macro scale is schematic; this is stated in the panel).
+   ========================================================================= */
+window.__bootRainbowApp = function () {
+  'use strict';
+  if (window.__rainbowAppBooted) return;
+  window.__rainbowAppBooted = true;
+
+  // ----------------------------- math helpers -----------------------------
+  var PI = Math.PI;
+  var TAU = Math.PI * 2;
+  var DEG = PI / 180;
+  var RAD = 180 / PI;
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function smoothstep(a, b, x) {
+    if (a === b) return x < a ? 0 : 1;
+    var t = clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+  function mixColor(a, b, t) {
+    return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  }
+  function seeded(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+  function $(id) { return document.getElementById(id); }
+  function setText(id, text) {
+    var el = $(id);
+    if (el) el.textContent = text;
+  }
+
+  // --------------------------- visible-spectrum palette -------------------
+  // Stops are display sRGB colours for 408–680 nm. All wavelengths between
+  // stops are interpolated, so every bow band is a continuous spectrum.
+  var SPECTRUM_STOPS = [
+    [408, [0.46, 0.16, 0.98]],
+    [430, [0.28, 0.22, 1.00]],
+    [460, [0.12, 0.44, 1.00]],
+    [485, [0.08, 0.77, 0.99]],
+    [505, [0.14, 0.92, 0.68]],
+    [530, [0.28, 0.93, 0.33]],
+    [555, [0.62, 0.96, 0.20]],
+    [575, [0.98, 0.93, 0.22]],
+    [595, [1.00, 0.72, 0.15]],
+    [615, [1.00, 0.47, 0.12]],
+    [640, [1.00, 0.24, 0.15]],
+    [665, [0.98, 0.12, 0.19]],
+    [680, [0.86, 0.07, 0.18]]
+  ];
+  function spectralColor(lamNm) {
+    for (var i = 0; i < SPECTRUM_STOPS.length - 1; i++) {
+      var a = SPECTRUM_STOPS[i], b = SPECTRUM_STOPS[i + 1];
+      if (lamNm >= a[0] && lamNm <= b[0]) {
+        var t = (lamNm - a[0]) / (b[0] - a[0]);
+        return [lerp(a[1][0], b[1][0], t), lerp(a[1][1], b[1][1], t), lerp(a[1][2], b[1][2], t)];
+      }
+    }
+    return SPECTRUM_STOPS[SPECTRUM_STOPS.length - 1][1].slice();
+  }
+
+  // ------------------------------ optics core -----------------------------
+  // Cauchy approximation for liquid water. lamNm in nanometres; lam in um.
+  function waterN(lamNm) {
+    var um = lamNm / 1000;
+    return 1.324 + 3.1e-3 / (um * um);
+  }
+  // Stationary (minimum-deviation) ray for a bow with k internal reflections.
+  // Returns rho = |pi - delta_min|, the angular radius about the anti-solar
+  // axis. Snell's law is applied at the entry: sin i = n sin r.
+  function stationaryRay(lamNm, k) {
+    var n = waterN(lamNm);
+    var cosI = Math.sqrt(Math.max(0, (n * n - 1) / (k * (k + 2))));
+    var i = Math.acos(clamp(cosI, -1, 1));
+    var r = Math.asin(clamp(Math.sin(i) / n, -1, 1));
+    var delta = k * PI + 2 * i - 2 * (k + 1) * r;
+    var rho = Math.abs(PI - delta);
+    return {
+      n: n, i: i, r: r, delta: delta, rho: rho,
+      iDeg: i * RAD, rDeg: r * RAD, deltaDeg: delta * RAD, rhoDeg: rho * RAD
+    };
+  }
+
+  var WL_MIN = 408, WL_MAX = 680, WL_COUNT = 31;
+  var BOW_DATA = {
+    1: { k: 1, name: '主虹', gain: 1.0, rows: [] },
+    2: { k: 2, name: '副虹', gain: 0.62, rows: [] }
+  };
+  (function prepareSpectralRows() {
+    var base = [];
+    for (var i = 0; i < WL_COUNT; i++) {
+      var lam = WL_MIN + (WL_MAX - WL_MIN) * i / (WL_COUNT - 1);
+      var col = spectralColor(lam);
+      // Luminous weighting: green/yellow carry more perceived brightness than
+      // deep violet or deep red, but all parts of the band remain visible.
+      var w = 0.45 + 0.55 * Math.exp(-Math.pow((lam - 550) / 95, 2));
+      base.push({ lam: lam, rgb: [col[0] * w, col[1] * w, col[2] * w] });
+    }
+    [1, 2].forEach(function (k) {
+      var d = BOW_DATA[k];
+      d.rows = base.map(function (b) {
+        var s = stationaryRay(b.lam, k);
+        return { lam: b.lam, rho: s.rhoDeg, rgb: b.rgb, weight: (b.rgb[0] + b.rgb[1] + b.rgb[2]) / 3 };
+      });
+      d.rows.sort(function (a, b) { return a.rho - b.rho; });
+      d.minRho = d.rows[0].rho;
+      d.maxRho = d.rows[d.rows.length - 1].rho;
+      d.red = stationaryRay(WL_MAX, k);
+      d.violet = stationaryRay(WL_MIN, k);
+      // Reference peak for profile normalisation (large drops, point sun).
+      var sigmaRef = 0.13;
+      var lo = d.minRho - 3 * sigmaRef, hi = d.maxRho + 3 * sigmaRef;
+      var best = 0;
+      for (var q = 0; q < 260; q++) {
+        var rho = lo + (hi - lo) * q / 259;
+        var acc = [0, 0, 0];
+        for (var j = 0; j < d.rows.length; j++) {
+          var row = d.rows[j];
+          // 1/sigma keeps the integrated kernel intensity conserved when
+          // diffraction or a finite solar disk broadens the bow.
+          var e = Math.exp(-0.5 * Math.pow((rho - row.rho) / sigmaRef, 2)) / sigmaRef;
+          acc[0] += row.rgb[0] * e; acc[1] += row.rgb[1] * e; acc[2] += row.rgb[2] * e;
+        }
+        best = Math.max(best, acc[0], acc[1], acc[2]);
+      }
+      d.refPeak = best;
+    });
+  })();
+  // Thresholds quoted in the interface use the outermost radius of each bow:
+  // primary = red edge, secondary = violet edge, because k=2 is inverted.
+  var THRESHOLD_PRIMARY = BOW_DATA[1].maxRho;
+  var THRESHOLD_SECONDARY = BOW_DATA[2].maxRho;
+
+  // A Gaussian convolution over wavelength radii combines two physical
+  // broadenings: diffraction by finite drops and the finite solar disk.
+  //   sigma_diff ~ 0.42 * (120 um / r_drop)^0.82 degrees   (Airy-like scale)
+  //   sigma_sun  ~ 0.43 * solar angular diameter
+  // For tiny drops the whole spectrum overlaps -> wider, paler, whitish fogbow.
+  function makeProfile(k, sigma) {
+    var d = BOW_DATA[k];
+    var comp = Math.pow(Math.max(sigma, 0.09) / 0.13, 0.35);
+    var rows = d.rows;
+    return function (rho) {
+      var a0 = 0, a1 = 0, a2 = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        var z = (rho - row.rho) / sigma;
+        if (z > 3.6 || z < -3.6) continue;
+        var e = Math.exp(-0.5 * z * z) / sigma;
+        a0 += row.rgb[0] * e; a1 += row.rgb[1] * e; a2 += row.rgb[2] * e;
+      }
+      var m = Math.max(a0, a1, a2);
+      if (m < 1e-8) return null;
+      return {
+        chroma: [a0 / m, a1 / m, a2 / m],
+        peak: Math.min(1.3, (m / d.refPeak) * comp)
+      };
+    };
+  }
+
+  // ------------------------------ parameters ------------------------------
+  var PARAM_DEFS = [
+    {
+      key: 'sunEl', name: '太阳高度角', short: '太阳高度', min: -5, max: 60, step: 0.5, def: 20,
+      accent: '#ffd18a', fmt: function (v) { return v.toFixed(1) + '°'; },
+      hint: '太阳方位固定在观察者背后。太阳越高，反日轴越向下，虹弧被压向地平线；h⊙ 越过 42.4° 主虹消失，越过 53.4° 副虹消失，宏观几何仍保留。'
+    },
+    {
+      key: 'sunDiam', name: '太阳角直径', short: '太阳角径', min: 0, max: 1, step: 0.02, def: 0,
+      accent: '#ffbd75', fmt: function (v) { return v.toFixed(2) + '°'; },
+      hint: '太阳不是理想点光源。角直径越大，太阳盘面卷积越强，虹带边缘越柔，颜色越容易叠合。初始为 0°（点光源）。'
+    },
+    {
+      key: 'dust', name: '灰尘 / 气溶胶消光', short: '灰尘消光', min: 0, max: 1, step: 0.01, def: 0,
+      accent: '#d3b38f', fmt: function (v) { return Math.round(v * 100) + '%'; },
+      hint: '灰尘同时消光并产生背景散射：霓虹变暗、发灰、对比度下降；严重时只剩一层灰白弧影。初始为 0（无灰尘）。'
+    },
+    {
+      key: 'humidity', name: '空气湿度 / 水滴密度', short: '空气湿度', min: 0, max: 1, step: 0.01, def: 0.6,
+      accent: '#7dd3fc', fmt: function (v) { return Math.round(v * 100) + '%'; },
+      hint: '决定雨幕中有效水滴的数量，主要控制霓虹亮度。湿度为 0 时没有水滴，主副虹同时消失。初始为 60%。'
+    },
+    {
+      key: 'dropRadius', name: '水滴半径', short: '水滴半径', min: 10, max: 1000, step: 5, def: 500,
+      accent: '#7eead7', fmt: function (v) { return Math.round(v) + ' μm'; },
+      hint: '大水滴（约 500 μm）色带锐利；小水滴使衍射展宽、各色重叠，虹带变宽、变淡、发白，呈现雾虹。初始为 500 μm。'
+    },
+    {
+      key: 'cloudThickness', name: '云层厚度', short: '云层厚度', min: 0, max: 1, step: 0.01, def: 0.1,
+      accent: '#b8c7d9', fmt: function (v) { return v.toFixed(2); },
+      hint: '云层增厚会遮挡太阳、截断虹弧并降低有效日照；过厚时天空变灰，霓虹衰减到不可见。初始 0.10，不遮挡双虹。'
+    },
+    {
+      key: 'cloudHeight', name: '云层高度', short: '云层高度', min: 0.5, max: 10, step: 0.1, def: 2,
+      accent: '#9fc2e2', fmt: function (v) { return v.toFixed(1) + ' km'; },
+      hint: '升高云层会改变云在天空与宏观场景中的位置：云变高变远，逐渐离开人眼视野；观察者高于云层时，低云会落到地平线以下。低云还会减少有效水滴供给。'
+    },
+    {
+      key: 'observerHeight', name: '观察者高度', short: '观察高度', min: 0, max: 10, step: 0.1, def: 0,
+      accent: '#c4a7ff', fmt: function (v) { return (v === 0 ? '0' : v.toFixed(1)) + ' km'; },
+      hint: '升高观察者会增大当地地平线俯角 γ，使虹弧可以延伸到更低的仰角。10 km 时 γ 仅约 3.2°，圆环通常仍不闭合。'
+    },
+    {
+      key: 'rainDistance', name: '雨幕 / 水雾距离 L', short: '水雾距离', min: 0.05, max: 10, step: 0.05, def: 1,
+      accent: '#5fd0ff', fmt: function (v) { return v < 1 ? Math.round(v * 1000) + ' m' : v.toFixed(2) + ' km'; },
+      hint: 'L 只改变虹的物理半径 R ≈ L tan α，不改变视角与颜色顺序。宏观场景的距离做了示意压缩，角度保持严格。初始 1 km。'
+    },
+    {
+      key: 'sunIntensity', name: '阳光强度', short: '阳光强度', min: 0.1, max: 2, step: 0.05, def: 1,
+      accent: '#ffe57a', fmt: function (v) { return v.toFixed(2) + '×'; },
+      hint: '只缩放霓虹与场景的亮度，不改变虹角、虹带宽度或颜色顺序。初始为 1.00×。'
+    },
+    {
+      key: 'localMist', name: '非雨后局部水雾', short: '局部水雾', binary: true, def: 0,
+      accent: '#ff9f7a', fmt: function (v) { return v ? '开' : '关'; },
+      hint: '开启后不再使用整幅雨幕，只在观察者前上方一小团水雾中生成水滴。于是只出现落在水雾范围内的局部霓虹弧，雾团之外没有水滴。初始关。'
+    }
+  ];
+  var PARAM_MAP = {};
+  PARAM_DEFS.forEach(function (d) { PARAM_MAP[d.key] = d; });
+  var PARAMS = {};
+  PARAM_DEFS.forEach(function (d) { PARAMS[d.key] = d.def; });
+  var probeWavelength = 589;
+
+  // ------------------------------ scene constants -------------------------
+  var RE_KM = 6371;                 // Earth radius used by the physics panel
+  var R_EARTH = 6.0;                // schematic globe radius in scene units
+  var ALT_SCALE = 0.18;             // observer km -> scene units (max 1.8)
+  var EYE_HEIGHT = 0.63;            // person height to eye in scene units
+  var CLOUD_Y_BASE = 1.6, CLOUD_Y_SCALE = 0.7;
+  var EYE_RADIUS = 80;              // radius of the observer-centred sky ribbon
+  var TERRAIN_RADIUS = 50;
+  var SKY_RADIUS = 160;
+  var SUN_RADIUS = 0.62;
+  var INVISIBLE_GAIN = 0.055;
+  var BOW_GAIN = { 1: 1.0, 2: 0.62 };
+  var prefersReduced = false;
+  try { prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+
+  // ------------------------------ DOM references --------------------------
+  var stage = $('stage');
+  var canvas = $('gl');
+  var loading = $('loading');
+  var viewEyeBtn = $('viewEye');
+  var viewMacroBtn = $('viewMacro');
+  var wheelOverlay = $('wheelOverlay');
+  var wheelShell = $('wheelShell');
+  var wheelCenter = $('wheelCenter');
+  var wheelCenterLabel = $('wheelCenterLabel');
+  var orbitButtonsEl = $('orbitButtons');
+  var adjustCard = $('adjustCard');
+  var toastEl = $('toast');
+  var labelEls = {
+    sun: $('lblSun'), observer: $('lblObserver'),
+    primary: $('lblPrimary'), secondary: $('lblSecondary'), axis: $('lblAxis')
+  };
+
+  var view = 'eye';
+  var wheelOpen = false;
+  var wheelSelection = null;
+  var orbitButtons = {};
+  var toastTimer = null;
+  var suppressClickUntil = 0;
+  var labelAnchors = {
+    sun: new THREE.Vector3(), observer: new THREE.Vector3(), primary: new THREE.Vector3(),
+    secondary: new THREE.Vector3(), axis: new THREE.Vector3()
+  };
+
+  // ------------------------------ renderer ---------------------------------
+  var renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+  } catch (e) {
+    var ld = $('loading');
+    if (ld) {
+      ld.querySelector('.loading-title').textContent = '无法创建 WebGL 场景';
+      ld.querySelector('.loading-sub').textContent = '请启用硬件加速或改用较新的浏览器';
+    }
+    return;
+  }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+  renderer.autoClear = true;
+  // Default (linear) output is intentional: colours in shaders and canvas
+  // textures are already authored as display values, keeping CSS and WebGL
+  // visually consistent across browsers.
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(70, 1, 0.05, 600);
+  scene.add(camera);
+
+  var hemiLight = new THREE.HemisphereLight(0xc6e4ff, 0x08121c, 0.85);
+  scene.add(hemiLight);
+  var ambientLight = new THREE.AmbientLight(0x6f8da8, 0.35);
+  scene.add(ambientLight);
+  var sunLight = new THREE.DirectionalLight(0xffefd0, 1.05);
+  sunLight.target.position.set(0, 0, 0);
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  // Root groups. Eye-view objects live in eyeRig (re-centred on the eye every
+  // update); macro-view objects live in world space around the globe.
+  var eyeRig = new THREE.Group();
+  scene.add(eyeRig);
+  var eyeBowsGroup = new THREE.Group();
+  eyeRig.add(eyeBowsGroup);
+  var macroBowsGroup = new THREE.Group();
+  scene.add(macroBowsGroup);
+  var earthGroup = new THREE.Group();
+  scene.add(earthGroup);
+  var sunGroup = new THREE.Group();
+  scene.add(sunGroup);
+  var sunRays = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({
+    color: 0xffdf9c, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending
+  }));
+  sunRays.frustumCulled = false;
+  sunGroup.add(sunRays);
+  var personGroup = new THREE.Group();
+  scene.add(personGroup);
+  var cloudGroup = new THREE.Group();
+  scene.add(cloudGroup);
+  var rainGroup = new THREE.Group();
+  scene.add(rainGroup);
+  var macroMisc = new THREE.Group();
+  scene.add(macroMisc);
+
+  // ----------------------------- procedural textures ----------------------
+  function makeGlowTexture(size, stops) {
+    var c = document.createElement('canvas');
+    c.width = c.height = size;
+    var ctx = c.getContext('2d');
+    var g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    stops.forEach(function (s) { g.addColorStop(s[0], s[1]); });
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    return new THREE.CanvasTexture(c);
+  }
+  var sunGlowTex = makeGlowTexture(256, [
+    [0, 'rgba(255,252,238,1)'], [0.10, 'rgba(255,243,208,.96)'],
+    [0.25, 'rgba(255,215,142,.52)'], [0.48, 'rgba(255,181,95,.16)'],
+    [0.72, 'rgba(255,160,76,.04)'], [1, 'rgba(255,150,70,0)']
+  ]);
+  var dropTex = makeGlowTexture(64, [
+    [0, 'rgba(255,255,255,1)'], [0.25, 'rgba(224,244,255,.8)'],
+    [0.55, 'rgba(170,220,255,.25)'], [1, 'rgba(160,210,255,0)']
+  ]);
+  var cloudPuffTex = makeGlowTexture(96, [
+    [0, 'rgba(255,255,255,1)'], [0.32, 'rgba(255,255,255,.9)'],
+    [0.62, 'rgba(248,252,255,.5)'], [0.84, 'rgba(240,248,255,.12)'], [1, 'rgba(240,248,255,0)']
+  ]);
+
+  // ---------------------------- procedural Earth texture ------------------
+  function hash3i(x, y, z) {
+    var h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  }
+  function noise3(x, y, z) {
+    var ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+    var fx = x - ix, fy = y - iy, fz = z - iz;
+    var ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz);
+    var c000 = hash3i(ix, iy, iz), c100 = hash3i(ix + 1, iy, iz);
+    var c010 = hash3i(ix, iy + 1, iz), c110 = hash3i(ix + 1, iy + 1, iz);
+    var c001 = hash3i(ix, iy, iz + 1), c101 = hash3i(ix + 1, iy, iz + 1);
+    var c011 = hash3i(ix, iy + 1, iz + 1), c111 = hash3i(ix + 1, iy + 1, iz + 1);
+    var x00 = lerp(c000, c100, ux), x10 = lerp(c010, c110, ux);
+    var x01 = lerp(c001, c101, ux), x11 = lerp(c011, c111, ux);
+    return lerp(lerp(x00, x10, uy), lerp(x01, x11, uy), uz);
+  }
+  function fbm3(x, y, z, octaves) {
+    var amp = 0.5, sum = 0, norm = 0;
+    for (var o = 0; o < octaves; o++) {
+      sum += amp * noise3(x, y, z);
+      norm += amp;
+      x = x * 2.03 + 17.1; y = y * 2.03 - 9.2; z = z * 2.03 + 3.7;
+      amp *= 0.5;
+    }
+    return sum / norm;
+  }
+  function makeEarthTexture() {
+    var W = 1024, H = 512;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var ctx = c.getContext('2d');
+    var img = ctx.createImageData(W, H);
+    var data = img.data;
+    var OCEAN_DEEP = [6, 27, 50], OCEAN_SHALLOW = [15, 63, 86];
+    var LAND_LOW = [30, 78, 62], LAND_DRY = [121, 108, 75], LAND_HIGH = [76, 94, 81];
+    var ICE = [148, 176, 187];
+    for (var y = 0; y < H; y++) {
+      var lat = PI / 2 - (y + 0.5) / H * PI;
+      var clat = Math.cos(lat), slat = Math.sin(lat);
+      for (var x = 0; x < W; x++) {
+        var lon = (x + 0.5) / W * TAU - PI;
+        var px = clat * Math.cos(lon) * 2.05 + 11.3;
+        var py = slat * 2.05 + 4.7;
+        var pz = clat * Math.sin(lon) * 2.05 + 8.1;
+        var f = fbm3(px, py, pz, 4);
+        // large-scale continental modulation (still continuous over the seam)
+        f += 0.055 * Math.sin(lon * 2.0 + 0.7) * Math.cos(lat * 2.3 - 0.4);
+        var detail = fbm3(px * 2.7 + 8.2, py * 2.7 - 4.4, pz * 2.7 + 2.1, 2);
+        var land = smoothstep(0.515, 0.565, f);
+        var shallow = smoothstep(0.41, 0.56, f);
+        var oc = mixColor(OCEAN_DEEP, OCEAN_SHALLOW, shallow * 0.86);
+        var ocDetail = (detail - 0.5) * 14;
+        oc[0] += ocDetail * 0.55; oc[1] += ocDetail * 0.8; oc[2] += ocDetail;
+        var dry = smoothstep(0.50, 0.66, detail) * (1 - smoothstep(0.85, 1.05, Math.abs(lat)));
+        var lc = mixColor(LAND_LOW, LAND_DRY, dry * 0.56);
+        lc = mixColor(lc, LAND_HIGH, smoothstep(0.55, 0.72, fbm3(px * 1.8 - 3.0, py * 1.8 + 6.0, pz * 1.8 + 1.0, 2)) * 0.45);
+        var col = mixColor(oc, lc, land);
+        var polar = smoothstep(1.36, 1.50, Math.abs(lat) + 0.04 * (f - 0.5));
+        col = mixColor(col, ICE, polar * 0.25);
+        var ci = (y * W + x) * 4;
+        data[ci] = clamp(col[0], 0, 255);
+        data[ci + 1] = clamp(col[1], 0, 255);
+        data[ci + 2] = clamp(col[2], 0, 255);
+        data[ci + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+
+    // Lat/long grid drawn in code on top of the procedural surface.
+    ctx.save();
+    ctx.lineWidth = 1;
+    for (var latDeg = -60; latDeg <= 60; latDeg += 30) {
+      var gy = (0.5 - latDeg / 180) * H;
+      ctx.strokeStyle = latDeg === 0 ? 'rgba(185,226,255,.34)' : 'rgba(185,226,255,.16)';
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    }
+    ctx.setLineDash([5, 7]);
+    ctx.strokeStyle = 'rgba(185,226,255,.11)';
+    [-23.44, 23.44].forEach(function (t) {
+      var ty = (0.5 - t / 180) * H;
+      ctx.beginPath(); ctx.moveTo(0, ty); ctx.lineTo(W, ty); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    for (var lonDeg = -180; lonDeg <= 180; lonDeg += 30) {
+      var gx = ((lonDeg + 180) / 360) * W;
+      ctx.strokeStyle = lonDeg === 0 ? 'rgba(185,226,255,.2)' : 'rgba(185,226,255,.13)';
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+    }
+    ctx.restore();
+    var tex = new THREE.CanvasTexture(c);
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return tex;
+  }
+
+  // ------------------------------- Earth ----------------------------------
+  var earthTexture = makeEarthTexture();
+  var earthMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(R_EARTH, 96, 64),
+    new THREE.MeshPhongMaterial({
+      map: earthTexture,
+      emissive: new THREE.Color(0x28475c),
+      emissiveMap: earthTexture,
+      emissiveIntensity: 0.42,
+      specular: new THREE.Color(0x123044),
+      shininess: 12
+    })
+  );
+  earthMesh.position.set(0, -R_EARTH, 0);
+  earthGroup.add(earthMesh);
+
+  var earthRim = new THREE.Mesh(
+    new THREE.SphereGeometry(R_EARTH * 1.018, 64, 48),
+    new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: true, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+      uniforms: { uColor: { value: new THREE.Color(0x4b9ee8) } },
+      vertexShader: [
+        'varying vec3 vN; varying vec3 vV;',
+        'void main(){',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  vN = normalize(normalMatrix * normal);',
+        '  vV = normalize(-mv.xyz);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'uniform vec3 uColor; varying vec3 vN; varying vec3 vV;',
+        'void main(){',
+        '  float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 3.1);',
+        '  gl_FragColor = vec4(uColor * rim * 1.7, rim * 0.82);',
+        '}'
+      ].join('\n')
+    })
+  );
+  earthRim.position.copy(earthMesh.position);
+  earthRim.renderOrder = 0;
+  earthGroup.add(earthRim);
+
+  // --------------------------- macro star field ---------------------------
+  (function addStars() {
+    var rnd = seeded(20261221);
+    var count = 260;
+    var arr = new Float32Array(count * 3);
+    for (var i = 0; i < count; i++) {
+      var az = rnd() * TAU;
+      var el = Math.asin(rnd() * 1.5 - 0.5);
+      var r = 105 + rnd() * 55;
+      arr[i * 3] = Math.cos(el) * Math.sin(az) * r;
+      arr[i * 3 + 1] = Math.sin(el) * r;
+      arr[i * 3 + 2] = Math.cos(el) * Math.cos(az) * r;
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    var stars = new THREE.Points(g, new THREE.PointsMaterial({
+      color: 0xd4e8ff, size: 0.55, sizeAttenuation: true, transparent: true, opacity: 0.58,
+      depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending
+    }));
+    stars.name = 'macroStars';
+    stars.renderOrder = -40;
+    stars.frustumCulled = false;
+    scene.add(stars);
+    window.__macroStars = stars;
+  })();
+  var macroStars = window.__macroStars;
+  delete window.__macroStars;
+
+  // ------------------------------- Sun ------------------------------------
+  var sunCore = new THREE.Mesh(
+    new THREE.SphereGeometry(SUN_RADIUS, 28, 20),
+    new THREE.MeshBasicMaterial({ color: 0xfff3c9 })
+  );
+  sunGroup.add(sunCore);
+  var sunHaloInner = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: sunGlowTex, transparent: true, opacity: 0.9, depthWrite: false, depthTest: true,
+    blending: THREE.AdditiveBlending, color: 0xffffff
+  }));
+  sunHaloInner.scale.setScalar(5.6);
+  sunHaloInner.renderOrder = 8;
+  sunGroup.add(sunHaloInner);
+  var sunHaloOuter = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: sunGlowTex, transparent: true, opacity: 0.3, depthWrite: false, depthTest: true,
+    blending: THREE.AdditiveBlending, color: 0xffd08a
+  }));
+  sunHaloOuter.scale.setScalar(11.5);
+  sunHaloOuter.renderOrder = 7;
+  sunGroup.add(sunHaloOuter);
+  sunRays.renderOrder = 6;
+
+  // ------------------------------ Observer --------------------------------
+  (function buildPerson() {
+    function mat(color, emissive) {
+      return new THREE.MeshLambertMaterial({ color: color, emissive: emissive, emissiveIntensity: 0.55 });
+    }
+    var jacket = mat(0xffb45c, 0x42220a);
+    var trousers = mat(0x1d3145, 0x050b12);
+    var skin = mat(0xf0c8a5, 0x2a1b12);
+    var hair = mat(0x1a1614, 0x030202);
+    var visor = mat(0x2a1b12, 0x050302);
+
+    var torso = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.145, 0.32, 14), jacket);
+    torso.position.y = 0.39;
+    personGroup.add(torso);
+    var hips = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 10), jacket);
+    hips.scale.set(1.05, 0.55, 0.85); hips.position.y = 0.235;
+    personGroup.add(hips);
+    [-1, 1].forEach(function (sgn) {
+      var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.038, 0.25, 10), trousers);
+      leg.position.set(sgn * 0.066, 0.125, 0); personGroup.add(leg);
+      var shoe = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), trousers);
+      shoe.scale.set(0.95, 0.5, 1.65); shoe.position.set(sgn * 0.066, 0.022, 0.028); personGroup.add(shoe);
+      var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.033, 0.27, 10), jacket);
+      arm.position.set(sgn * 0.162, 0.40, 0.0); arm.rotation.z = sgn * 0.18; personGroup.add(arm);
+      var hand = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), skin);
+      hand.position.set(sgn * 0.188, 0.265, 0.01); personGroup.add(hand);
+    });
+    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.06, 10), skin);
+    neck.position.y = 0.565; personGroup.add(neck);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.093, 18, 14), skin);
+    head.position.y = 0.635; personGroup.add(head);
+    var hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.098, 18, 12, 0, TAU, 0, PI * 0.58), hair);
+    hairCap.position.y = 0.642; hairCap.rotation.x = -0.08; personGroup.add(hairCap);
+    var visorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.023, 0.03), visor);
+    visorMesh.position.set(0, 0.653, 0.086); personGroup.add(visorMesh);
+    // small bright visor line makes the facing direction (+Z, anti-solar) legible
+    var visorGlow = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.007, 0.012), new THREE.MeshBasicMaterial({ color: 0xfff2c0 }));
+    visorGlow.position.set(0, 0.653, 0.101); personGroup.add(visorGlow);
+  })();
+
+  var groundRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.22, 0.275, 56),
+    new THREE.MeshBasicMaterial({ color: 0x8fe3d1, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false })
+  );
+  groundRing.rotation.x = -PI / 2;
+  groundRing.position.set(0, 0.012, 0);
+  macroMisc.add(groundRing);
+  var guideLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({
+    color: 0x8fe3d1, dashSize: 0.14, gapSize: 0.1, transparent: true, opacity: 0.28, depthWrite: false
+  }));
+  guideLine.frustumCulled = false;
+  macroMisc.add(guideLine);
+
+  // ----------------------------- cloud system ------------------------------
+  var CLOUD_ANCHORS = [
+    { az: -40, elRef: 31, size: 1.00, seed: 11 },
+    { az: 40, elRef: 30, size: 0.95, seed: 23 },
+    { az: -60, elRef: 10.5, size: 1.12, seed: 37 },
+    { az: 60, elRef: 11.5, size: 1.08, seed: 41 }
+  ];
+  (function computeCloudAnchors() {
+    var cloudYRef = CLOUD_Y_BASE + CLOUD_Y_SCALE * 2; // reference H = 2 km
+    var dy = cloudYRef - EYE_HEIGHT;
+    CLOUD_ANCHORS.forEach(function (c) {
+      var d = dy / Math.tan(c.elRef * DEG);
+      c.x = d * Math.sin(c.az * DEG);
+      c.z = d * Math.cos(c.az * DEG);
+    });
+  })();
+  var cloudMeshMat = new THREE.MeshLambertMaterial({
+    color: 0xdfe9f1, emissive: 0x9aa9b6, emissiveIntensity: 0.55, transparent: true, opacity: 0.25, depthWrite: false
+  });
+  var cloudPointsMat = new THREE.PointsMaterial({
+    color: 0xe9f1f8, map: cloudPuffTex, size: 0.42, sizeAttenuation: true, transparent: true, opacity: 0.4,
+    depthWrite: false, depthTest: true, blending: THREE.NormalBlending, alphaTest: 0.015
+  });
+  var cloudPuffGeos = [];
+  for (var cp = 0; cp < 3; cp++) {
+    (function (seedInt) {
+      var g = new THREE.SphereGeometry(1, 15, 11);
+      var pos = g.attributes.position;
+      for (var i = 0; i < pos.count; i++) {
+        var x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        var n = 1 + 0.16 * Math.sin(x * 3.3 + seedInt) * Math.sin(y * 2.8 + seedInt * 0.7) + 0.10 * Math.sin(z * 4.1 + seedInt * 1.3);
+        pos.setXYZ(i, x * n, y * n, z * n);
+      }
+      g.computeVertexNormals();
+      cloudPuffGeos.push(g);
+    })(cp * 1.7 + 0.4);
+  }
+  var cloudRenderables = [];
+  function createCloudCluster(seed) {
+    var rnd = seeded(seed * 7919 + 13);
+    var group = new THREE.Group();
+    for (var i = 0; i < 6; i++) {
+      var geo = cloudPuffGeos[Math.floor(rnd() * cloudPuffGeos.length)];
+      var puff = new THREE.Mesh(geo, cloudMeshMat);
+      puff.position.set((rnd() - 0.5) * 0.9, (rnd() - 0.25) * 0.17, (rnd() - 0.5) * 0.5);
+      puff.scale.set(0.30 + rnd() * 0.25, 0.19 + rnd() * 0.10, 0.28 + rnd() * 0.22);
+      group.add(puff);
+      cloudRenderables.push(puff);
+    }
+    var count = 26;
+    var arr = new Float32Array(count * 3);
+    for (var j = 0; j < count; j++) {
+      var ang = rnd() * TAU, rr = Math.sqrt(rnd());
+      arr[j * 3] = Math.cos(ang) * rr * 0.78;
+      arr[j * 3 + 1] = (rnd() - 0.2) * 0.34;
+      arr[j * 3 + 2] = Math.sin(ang) * rr * 0.48;
+    }
+    var pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    var pts = new THREE.Points(pg, cloudPointsMat);
+    pts.frustumCulled = false;
+    group.add(pts);
+    cloudRenderables.push(pts);
+    return group;
+  }
+  var cloudEntries = CLOUD_ANCHORS.map(function (a) {
+    var group = createCloudCluster(a.seed);
+    cloudGroup.add(group);
+    return { group: group, anchor: a, seed: a.seed };
+  });
+  var sunCloudGroup = createCloudCluster(97);
+  cloudGroup.add(sunCloudGroup);
+
+  // ------------------------------ rain system ------------------------------
+  var RAIN_COUNT_RAIN = 1300;
+  var RAIN_COUNT_MIST = 1000;
+  var rainMatPoints = new THREE.PointsMaterial({
+    color: 0xd5ecff, map: dropTex, size: 0.07, sizeAttenuation: true, transparent: true, opacity: 0.55,
+    depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, alphaTest: 0.01
+  });
+  var rainMatLines = new THREE.LineBasicMaterial({
+    color: 0xbfe2ff, transparent: true, opacity: 0.2, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending
+  });
+  var rainPoints = new THREE.Points(new THREE.BufferGeometry(), rainMatPoints);
+  var rainLines = new THREE.LineSegments(new THREE.BufferGeometry(), rainMatLines);
+  rainPoints.frustumCulled = false;
+  rainLines.frustumCulled = false;
+  rainGroup.add(rainPoints);
+  rainGroup.add(rainLines);
+
+  // ------------------------------- sky dome --------------------------------
+  var skyUniforms = {
+    uZenith: { value: new THREE.Color(0x051426) },
+    uMid: { value: new THREE.Color(0x123753) },
+    uHorizon: { value: new THREE.Color(0x6f919d) },
+    uGroundA: { value: new THREE.Color(0x0d2427) },
+    uGroundB: { value: new THREE.Color(0x061116) },
+    uGlowColor: { value: new THREE.Color(0xffc58a) },
+    uGlow: { value: 0.5 },
+    uHorizonDip: { value: 0.0 },
+    uHaze: { value: 0.0 },
+    uAntiDir: { value: new THREE.Vector3(0, 0, 1) },
+    uSkyGlow: { value: 0.4 }
+  };
+  var skyDome = new THREE.Mesh(
+    new THREE.SphereGeometry(SKY_RADIUS, 48, 32),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: false,
+      uniforms: skyUniforms,
+      vertexShader: [
+        'varying vec3 vDir;',
+        'void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }'
+      ].join('\n'),
+      fragmentShader: [
+        'precision highp float;',
+        'varying vec3 vDir;',
+        'uniform vec3 uZenith; uniform vec3 uMid; uniform vec3 uHorizon;',
+        'uniform vec3 uGroundA; uniform vec3 uGroundB; uniform vec3 uGlowColor; uniform vec3 uAntiDir;',
+        'uniform float uGlow; uniform float uHorizonDip; uniform float uHaze; uniform float uSkyGlow;',
+        'void main(){',
+        '  vec3 dir = normalize(vDir);',
+        '  float elev = asin(clamp(dir.y, -1.0, 1.0));',
+        '  float hdeg = degrees(elev) + uHorizonDip;',
+        '  float t = clamp(hdeg / 90.0, 0.0, 1.0);',
+        '  vec3 col = mix(uHorizon, uMid, smoothstep(0.015, 0.30, t));',
+        '  col = mix(col, uZenith, smoothstep(0.24, 0.96, t));',
+        '  float az = atan(dir.x, dir.z);',
+        '  float fwd = pow(max(cos(az), 0.0), 3.0);',
+        '  float hband = exp(-max(hdeg, 0.0) / 10.0);',
+        '  col += uGlowColor * uGlow * hband * (0.22 + 0.78 * fwd);',
+        '  float anti = pow(max(dot(dir, uAntiDir), 0.0), 6.0);',
+        '  col += vec3(0.10, 0.15, 0.20) * anti * uSkyGlow;',
+        '  vec3 ground = mix(uGroundB, uGroundA, smoothstep(-8.0, 0.0, hdeg));',
+        '  float blend = smoothstep(-0.42, 0.30, hdeg);',
+        '  col = mix(ground, col, blend);',
+        '  float hazeBand = 0.35 + 0.65 * exp(-abs(hdeg) / 16.0);',
+        '  col = mix(col, vec3(0.53, 0.58, 0.60), uHaze * hazeBand);',
+        '  gl_FragColor = vec4(col, 1.0);',
+        '}'
+      ].join('\n')
+    })
+  );
+  skyDome.renderOrder = -100;
+  skyDome.frustumCulled = false;
+  eyeRig.add(skyDome);
+
+  // --------------------------- horizon silhouette -------------------------
+  // Low hills beyond the ends of the initial bows. The centres are kept away
+  // from the ±66–74° horizon feet of the ideal double bow, so the initial
+  // state still reads as complete arcs.
+  function terrainBumpDeg(az) {
+    var a = Math.atan2(Math.sin(az), Math.cos(az));
+    var b = 0.02;
+    // Side hills beyond the ideal bow feet (desktop field of view)...
+    b += 0.58 * Math.exp(-Math.pow((a - 1.02) / 0.075, 2));
+    b += 0.45 * Math.exp(-Math.pow((a + 1.06) / 0.085, 2));
+    // ...and lower ridges visible at the edges of a portrait phone.
+    b += 0.16 * Math.exp(-Math.pow((a - 0.62) / 0.055, 2));
+    b += 0.16 * Math.exp(-Math.pow((a + 0.62) / 0.055, 2));
+    b += 0.12 * Math.exp(-Math.pow((a - 2.45) / 0.22, 2));
+    b += 0.08 * Math.exp(-Math.pow((a + 2.25) / 0.25, 2));
+    return b;
+  }
+  var terrainMesh = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: true, depthTest: true })
+  );
+  terrainMesh.frustumCulled = false;
+  terrainMesh.renderOrder = 2;
+  eyeRig.add(terrainMesh);
+
+  // ------------------------------ rainbow meshes ---------------------------
+  var RAINBOW_VERT = [
+    'attribute vec4 aColor;',
+    'varying vec4 vColor;',
+    'void main(){',
+    '  vColor = aColor;',
+    '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+    '}'
+  ].join('\n');
+  var RAINBOW_FRAG_ADD = [
+    'precision highp float;',
+    'uniform float uGain;',
+    'varying vec4 vColor;',
+    'void main(){',
+    '  vec3 c = clamp(vColor.rgb * vColor.a * uGain, 0.0, 2.2);',
+    '  gl_FragColor = vec4(c, 1.0);',
+    '}'
+  ].join('\n');
+  var RAINBOW_FRAG_GHOST = [
+    'precision highp float;',
+    'uniform float uGain;',
+    'varying vec4 vColor;',
+    'void main(){',
+    '  gl_FragColor = vec4(vColor.rgb, clamp(vColor.a * uGain, 0.0, 1.0));',
+    '}'
+  ].join('\n');
+  function makeRainbowMaterial(kind, depthTest) {
+    var additive = kind !== 'ghost';
+    return new THREE.ShaderMaterial({
+      uniforms: { uGain: { value: 1 } },
+      vertexShader: RAINBOW_VERT,
+      fragmentShader: additive ? RAINBOW_FRAG_ADD : RAINBOW_FRAG_GHOST,
+      transparent: true,
+      depthWrite: false,
+      depthTest: depthTest,
+      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      side: THREE.DoubleSide
+    });
+  }
+  var bowMeshes = {};
+  [1, 2].forEach(function (k) {
+    var eyeMat = makeRainbowMaterial('add', true);
+    var ringBrightMat = makeRainbowMaterial('add', true);
+    var coneBrightMat = makeRainbowMaterial('add', true);
+    var ghostMat = makeRainbowMaterial('ghost', false);
+
+    var eyeMesh = new THREE.Mesh(new THREE.BufferGeometry(), eyeMat);
+    eyeMesh.renderOrder = 3; eyeMesh.frustumCulled = false; eyeMesh.name = 'eye-bow-' + k;
+    eyeBowsGroup.add(eyeMesh);
+
+    var ringGhost = new THREE.Mesh(new THREE.BufferGeometry(), ghostMat);
+    var ringBright = new THREE.Mesh(new THREE.BufferGeometry(), ringBrightMat);
+    var coneGhost = new THREE.Mesh(new THREE.BufferGeometry(), ghostMat);
+    var coneBright = new THREE.Mesh(new THREE.BufferGeometry(), coneBrightMat);
+    [ringGhost, coneGhost].forEach(function (m) {
+      m.renderOrder = 1; m.frustumCulled = false; m.material.depthTest = false; macroBowsGroup.add(m);
+    });
+    [ringBright, coneBright].forEach(function (m) {
+      m.renderOrder = 5; m.frustumCulled = false; m.material.depthTest = true; macroBowsGroup.add(m);
+    });
+    ringGhost.name = 'ghost-ring-' + k; coneGhost.name = 'ghost-cone-' + k;
+    ringBright.name = 'bright-ring-' + k; coneBright.name = 'bright-cone-' + k;
+
+    bowMeshes[k] = {
+      eye: eyeMesh, ringGhost: ringGhost, ringBright: ringBright,
+      coneGhost: coneGhost, coneBright: coneBright,
+      eyeMat: eyeMat, ringBrightMat: ringBrightMat, coneBrightMat: coneBrightMat,
+      ringGhostMat: ghostMat, coneGhostMat: ghostMat
+    };
+  });
+
+  // anti-solar axis (dashed) and its far marker
+  var axisLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineDashedMaterial({
+    color: 0x8fe3d1, dashSize: 0.22, gapSize: 0.15, transparent: true, opacity: 0.68, depthTest: false, depthWrite: false
+  }));
+  axisLine.frustumCulled = false;
+  axisLine.renderOrder = 1;
+  macroBowsGroup.add(axisLine);
+  var antiPoint = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0x8fe3d1, transparent: true, opacity: 0.92, depthTest: false, depthWrite: false })
+  );
+  antiPoint.renderOrder = 2;
+  macroBowsGroup.add(antiPoint);
+
+  // Give the ghost ribbon and ghost cone independent brightness controls.
+  [1, 2].forEach(function (k) {
+    var b = bowMeshes[k];
+    b.ringGhostMat = b.ringGhostMat.clone();
+    b.ringGhostMat.depthTest = false;
+    b.ringGhost.material = b.ringGhostMat;
+  });
+
+  // -------------------------- camera / look state --------------------------
+  var orbit = { theta: 0.55, phi: 1.28, zoom: 1.15, target: new THREE.Vector3(0, -0.55, 0.55) };
+  var eyeLook = { yaw: 0, pitch: 14, zoom: 1 };
+  var state = null;
+
+  // ------------------------------ sky palette ------------------------------
+  function updateSkyUniforms(d) {
+    var P = d.params;
+    var tDay = smoothstep(-4, 8, P.sunEl);
+    var zen = mixColor([0.012, 0.030, 0.075], [0.018, 0.055, 0.120], tDay);
+    var mid = mixColor([0.060, 0.105, 0.200], [0.065, 0.190, 0.290], tDay);
+    var hor = mixColor([0.480, 0.310, 0.240], [0.360, 0.470, 0.520], tDay);
+    var glow = mixColor([1.00, 0.46, 0.24], [1.00, 0.72, 0.46], tDay);
+    var haze = clamp(0.55 * P.dust + 0.26 * P.cloudThickness + 0.10 * (1 - smoothstep(0.05, 0.60, P.sunIntensity)), 0, 0.85);
+    // dust/clouds lower contrast by lifting shadows toward a neutral grey
+    zen = mixColor(zen, [0.16, 0.20, 0.24], haze * 0.30);
+    mid = mixColor(mid, [0.30, 0.35, 0.38], haze * 0.45);
+    hor = mixColor(hor, [0.52, 0.55, 0.55], haze * 0.55);
+    var lum = (0.78 + 0.22 * clamp(P.sunIntensity, 0.2, 1.6)) * (0.86 + 0.14 * smoothstep(-5, 10, P.sunEl));
+    zen = zen.map(function (v) { return v * lum; });
+    mid = mid.map(function (v) { return v * lum; });
+    hor = hor.map(function (v) { return v * lum; });
+    var groundA = mixColor([0.035, 0.055, 0.062], [0.030, 0.070, 0.078], tDay);
+    var groundB = [0.010, 0.022, 0.028];
+    skyUniforms.uZenith.value.setRGB(zen[0], zen[1], zen[2]);
+    skyUniforms.uMid.value.setRGB(mid[0], mid[1], mid[2]);
+    skyUniforms.uHorizon.value.setRGB(hor[0], hor[1], hor[2]);
+    skyUniforms.uGroundA.value.setRGB(groundA[0], groundA[1], groundA[2]);
+    skyUniforms.uGroundB.value.setRGB(groundB[0], groundB[1], groundB[2]);
+    skyUniforms.uGlowColor.value.setRGB(glow[0], glow[1], glow[2]);
+    skyUniforms.uGlow.value = (0.42 + 0.16 * clamp(P.sunIntensity, 0.3, 1.5)) * (1 - 0.55 * haze);
+    skyUniforms.uHorizonDip.value = d.gammaDeg;
+    skyUniforms.uHaze.value = haze;
+    skyUniforms.uAntiDir.value.copy(d.aDir);
+    skyUniforms.uSkyGlow.value = (0.18 + 0.5 * smoothstep(0.05, 0.7, P.humidity)) * (1 - 0.4 * haze);
+  }
+
+  // ----------------------------- derived state -----------------------------
+  // Everything that changes with a parameter is recomputed here:
+  //   directions, Sun/anti-solar axes, observer apex, cloud layer, drop-size
+  //   broadening, brightness factors, visibility masks and the reported
+  //   arc fractions. Geometry builders consume this object.
+  function computeDerived() {
+    var P = PARAMS;
+    var h = P.sunEl, hr = h * DEG;
+    var sDir = new THREE.Vector3(0, Math.sin(hr), -Math.cos(hr));
+    var aDir = new THREE.Vector3(0, -Math.sin(hr), Math.cos(hr));
+    var bDir = new THREE.Vector3(0, Math.cos(hr), Math.sin(hr));
+    var e2 = new THREE.Vector3(1, 0, 0);
+
+    var gammaDeg = Math.acos(clamp(RE_KM / (RE_KM + Math.max(0, P.observerHeight)), -1, 1)) * RAD;
+    var altScene = Math.max(0, P.observerHeight) * ALT_SCALE;
+    var apex = new THREE.Vector3(0, altScene + EYE_HEIGHT, 0);
+    var cloudY = CLOUD_Y_BASE + CLOUD_Y_SCALE * P.cloudHeight;
+
+    // Broadening budget: diffraction (drop size) + finite Sun + extra mist blur.
+    var sigmaDiff = 0.42 * Math.pow(120 / Math.max(10, P.dropRadius), 0.82);
+    var sigmaSun = 0.43 * P.sunDiam;
+    var sigmaMist = P.localMist ? 0.16 : 0;
+    var sigma = Math.sqrt(sigmaDiff * sigmaDiff + sigmaSun * sigmaSun + sigmaMist * sigmaMist);
+    var whiteMix = clamp(0.42 * P.dust + (P.localMist ? 0.10 : 0), 0, 0.72);
+
+    // Cloud and dust parameter mappings (documented in the wheel hints).
+    var cloudScale = 0.62 + 1.35 * P.cloudThickness;
+    var cloudOcclusion = clamp(0.30 + 0.62 * P.cloudThickness, 0, 0.94);
+    var cloudBlock = smoothstep(0.28, 0.95, P.cloudThickness);
+    var cloudTrans = Math.exp(-3.6 * cloudBlock);
+    var dustTrans = Math.exp(-3.0 * P.dust);
+    // Cloud thickness and base height both enter the droplet supply: very thin
+    // clouds supply less moisture, and low clouds lose a little more (they are
+    // warmer / less efficient rain sources in this stylised model).
+    var heightSupply = 1 - 0.12 * (1 - smoothstep(0.5, 2.0, P.cloudHeight));
+    var supply = (0.7 + 0.3 * smoothstep(0.0, 0.1, P.cloudThickness)) * heightSupply;
+    var humidityGain = P.humidity <= 0.001 ? 0 : Math.pow(P.humidity / 0.6, 0.72);
+    var sunDiskNorm = 1 - 0.15 * P.sunDiam;
+    var mistGain = P.localMist ? 0.84 : 1;
+    var rawGain = humidityGain * supply * cloudTrans * dustTrans * P.sunIntensity * sunDiskNorm * mistGain;
+    var totalGain = P.rainDistance <= 0.0001 ? 0 : Math.min(2.6, rawGain);
+
+    // Schematic distance mapping (angles remain exact):
+    //   L = 50 m -> 1.40, L = 1 km -> 4.39, L = 10 km -> 7.39 scene units.
+    var Dscene = 1.4 + 2.3 * Math.log10(Math.max(P.rainDistance, 0.05) / 0.05);
+    var D_eff = P.localMist ? clamp(Dscene * 0.62, 1.25, 3.4) : Dscene;
+
+    // The Sun's distance is compressed more at high elevation so it stays
+    // inside the macro frame; its direction is always exact.
+    var sunDist = 18 - 9.0 * smoothstep(20, 55, P.sunEl);
+    var sunPos = apex.clone().addScaledVector(sDir, sunDist);
+    var sunCloudFade = smoothstep(0.24, 0.90, P.cloudThickness);
+    var sunCloudScale = sunCloudFade * (0.75 + 0.9 * P.cloudThickness);
+    var dSun = clamp((cloudY - apex.y) / Math.max(0.12, Math.abs(sDir.y)), 3.0, 22);
+    var sunCloudPos = apex.clone().addScaledVector(sDir, dSun);
+    var sunCloudOcclusion = clamp(0.32 + 0.6 * P.cloudThickness, 0, 0.95);
+
+    var localMist = !!P.localMist;
+    var mistDir = new THREE.Vector3(0, Math.sin(22 * DEG), Math.cos(22 * DEG));
+    var mistRadius = 27 * DEG;
+
+    var d = {
+      params: P, sunEl: h, sDir: sDir, aDir: aDir, bDir: bDir, e2: e2,
+      gammaDeg: gammaDeg, altScene: altScene, apex: apex, cloudY: cloudY,
+      sigmaDiff: sigmaDiff, sigmaSun: sigmaSun, sigma: sigma, whiteMix: whiteMix,
+      cloudScale: cloudScale, cloudOcclusion: cloudOcclusion, cloudBlock: cloudBlock,
+      cloudTrans: cloudTrans, dustTrans: dustTrans, supply: supply, humidityGain: humidityGain,
+      totalGain: totalGain, Dscene: Dscene, D_eff: D_eff, sunDist: sunDist, sunPos: sunPos,
+      sunCloudFade: sunCloudFade, sunCloudScale: sunCloudScale, sunCloudPos: sunCloudPos,
+      sunCloudOcclusion: sunCloudOcclusion, localMist: localMist, mistDir: mistDir,
+      mistRadius: mistRadius, bowGain: BOW_GAIN
+    };
+    d.profileFns = { 1: makeProfile(1, sigma), 2: makeProfile(2, sigma) };
+    d.rainRimAngleDeg = clamp(BOW_DATA[2].maxRho + 3 * sigma, 53.5, 72);
+
+    // Directional cloud mask. Each cluster is treated as a soft angular disc
+    // from the observer; the circle is conservative enough to produce visible
+    // arc truncation as the clouds grow, and is smooth at its edge.
+    var cloudOccluders = [];
+    if (P.cloudThickness > 0.012) {
+      CLOUD_ANCHORS.forEach(function (c) {
+        var pos = new THREE.Vector3(c.x, cloudY, c.z);
+        var delta = pos.clone().sub(apex);
+        var dist = Math.max(delta.length(), 0.2);
+        var dir = delta.multiplyScalar(1 / dist);
+        cloudOccluders.push({
+          dir: dir,
+          radius: Math.atan((c.size * cloudScale * 0.98) / dist),
+          strength: cloudOcclusion
+        });
+      });
+    }
+    if (sunCloudFade > 0.02) {
+      var sdelta = sunCloudPos.clone().sub(apex);
+      var sdist = Math.max(sdelta.length(), 0.3);
+      cloudOccluders.push({
+        dir: sdelta.multiplyScalar(1 / sdist),
+        radius: Math.atan((1.5 * sunCloudScale) / sdist),
+        strength: sunCloudOcclusion
+      });
+    }
+    d.cloudOccluders = cloudOccluders;
+
+    d.horizonMask = function (elevDeg, azRad) {
+      // Visible above the local horizon (dip gamma) minus the terrain profile.
+      var margin = elevDeg + gammaDeg - terrainBumpDeg(azRad);
+      return smoothstep(-0.16, 0.22, margin);
+    };
+    d.cloudMask = function (dir) {
+      var m = 1;
+      for (var i = 0; i < cloudOccluders.length; i++) {
+        var c = cloudOccluders[i];
+        var cosD = clamp(dir.x * c.dir.x + dir.y * c.dir.y + dir.z * c.dir.z, -1, 1);
+        var ang = Math.acos(cosD);
+        var ratio = ang / Math.max(c.radius, 0.001);
+        if (ratio >= 1.04) continue;
+        var cov = 1 - smoothstep(0.72, 1.04, ratio);
+        m *= 1 - cov * c.strength;
+      }
+      return m;
+    };
+    d.mistMask = function (dir) {
+      if (!localMist) return 1;
+      var cosD = clamp(dir.x * mistDir.x + dir.y * mistDir.y + dir.z * mistDir.z, -1, 1);
+      var ang = Math.acos(cosD);
+      return 1 - smoothstep(0.70 * mistRadius, mistRadius, ang);
+    };
+    d.openAt = function (dir, elevDeg, azRad) {
+      return d.horizonMask(elevDeg, azRad) * d.cloudMask(dir) * d.mistMask(dir);
+    };
+
+    d.stats = computeArcStats(d);
+    d.status = {
+      1: makeBowStatus(1, d, d.stats[1]),
+      2: makeBowStatus(2, d, d.stats[2])
+    };
+    return d;
+  }
+
+  // Fraction of each bow that remains visible above the horizon/terrain,
+  // after clouds and (if enabled) the local-mist cap. fH is after horizon,
+  // fHC after horizon+clouds, fAll after all masks.
+  function computeArcStats(d) {
+    var out = {};
+    [1, 2].forEach(function (k) {
+      var sigma = d.sigma;
+      var lo = BOW_DATA[k].minRho - 3 * sigma;
+      var hi = BOW_DATA[k].maxRho + 3 * sigma;
+      var profile = d.profileFns[k];
+      var nr = 12, na = 120;
+      var peaks = new Float32Array(nr + 1);
+      for (var ir = 0; ir <= nr; ir++) {
+        var pr = profile(lerp(lo, hi, ir / nr));
+        peaks[ir] = pr ? pr.peak : 0;
+      }
+      var dir = new THREE.Vector3();
+      var wTotal = 0, wH = 0, wHC = 0, wAll = 0;
+      for (var iz = 0; iz < na; iz++) {
+        var phi = -PI + TAU * iz / na;
+        for (var jr = 0; jr <= nr; jr++) {
+          var peak = peaks[jr];
+          if (peak < 1e-4) continue;
+          skyDirection(dir, lerp(lo, hi, jr / nr) * DEG, phi, d.aDir, d.bDir);
+          var elev = Math.asin(clamp(dir.y, -1, 1)) * RAD;
+          var az = Math.atan2(dir.x, dir.z);
+          var hm = d.horizonMask(elev, az);
+          var cm = d.cloudMask(dir);
+          var mm = d.mistMask(dir);
+          wTotal += peak;
+          wH += peak * hm;
+          wHC += peak * hm * cm;
+          wAll += peak * hm * cm * mm;
+        }
+      }
+      out[k] = {
+        fH: wTotal > 0 ? wH / wTotal : 0,
+        fHC: wTotal > 0 ? wHC / wTotal : 0,
+        fAll: wTotal > 0 ? wAll / wTotal : 0
+      };
+    });
+    return out;
+  }
+
+  function makeBowStatus(k, d, stat) {
+    var P = d.params;
+    var thr = BOW_DATA[k].maxRho;
+    // The natural above-horizon part of a 360° cone is only a fraction of the
+    // full ring (e.g. 36% for the primary bow at h=20°). "Visibility" in the
+    // UI is measured against that geometrically available arc, while the
+    // horizon truncation itself is reported separately by proximity to the
+    // h⊙ threshold. This keeps the ideal state at 100% while still making the
+    // shortening and final disappearance explicit.
+    var available = Math.max(stat.fH, 1e-9);
+    var f = clamp(stat.fAll / available, 0, 1);
+    var pct = clamp(Math.round(f * 100), 0, 100);
+    var gain = d.totalGain * BOW_GAIN[k];
+    var code, tag, cls, reason;
+    if (P.sunEl >= thr) {
+      code = 'gone'; tag = '已消失'; cls = 'off';
+      reason = 'h⊙ ' + P.sunEl.toFixed(1) + '° ≥ ' + thr.toFixed(1) + '°，整条虹弧已没入地平线';
+    } else if (f <= 0.012) {
+      code = 'blocked'; tag = '被遮挡'; cls = 'off';
+      reason = '地平线、云层、地形或局部水雾遮住了全部弧段';
+    } else if (gain * f < INVISIBLE_GAIN) {
+      code = 'dark'; tag = '过暗隐没'; cls = 'off';
+      if (P.humidity <= 0.001) {
+        reason = '湿度为 0，雨幕中没有水滴';
+      } else if (d.cloudTrans < 0.16) {
+        reason = '云层遮挡太阳，透射仅 ' + d.cloudTrans.toFixed(2);
+      } else if (P.dust > 0.65) {
+        reason = '灰尘消光过强，透射仅 ' + d.dustTrans.toFixed(2);
+      } else {
+        reason = '综合亮度 ' + (gain * f).toFixed(2) + '，低于可见阈值';
+      }
+    } else {
+      var cutC = Math.max(0, 1 - stat.fHC / available);
+      var cutM = stat.fHC > 0 ? Math.max(0, 1 - stat.fAll / stat.fHC) : 0;
+      var bits = [];
+      if (cutC > 0.035) bits.push('云层遮挡');
+      if (d.localMist && cutM > 0.035) bits.push('局部水雾范围');
+      if (f < 0.94) {
+        code = 'partial'; tag = f < 0.55 ? '严重截断' : '被截断'; cls = 'part';
+        reason = (bits.length ? bits.join(' · ') : '弧段不完整') + ' · 可见 ' + pct + '%';
+      } else if (P.sunEl > thr - 5.0) {
+        code = 'partial'; tag = '贴近地平线'; cls = 'part';
+        reason = '太阳高度接近 ' + thr.toFixed(1) + '° 阈值 · 虹弧缩短并贴近地平线 · 可见 ' + pct + '%';
+      } else {
+        code = 'visible'; tag = '可观测'; cls = 'ok';
+        reason = '弧段完整 · 可见 ' + pct + '%';
+      }
+    }
+    if (code === 'gone') { pct = 0; f = 0; }
+    return { code: code, tag: tag, cls: cls, reason: reason, pct: pct, f: f };
+  }
+
+  function skyDirection(out, thetaRad, phi, a, b) {
+    var st = Math.sin(thetaRad), ct = Math.cos(thetaRad), cp = Math.cos(phi), sp = Math.sin(phi);
+    out.x = st * sp;
+    out.y = a.y * ct + b.y * st * cp;
+    out.z = a.z * ct + b.z * st * cp;
+    return out;
+  }
+
+  // --------------------------- spectral geometry ---------------------------
+  function mixChroma(chroma, w) {
+    return [
+      chroma[0] + (0.88 - chroma[0]) * w,
+      chroma[1] + (0.92 - chroma[1]) * w,
+      chroma[2] + (0.96 - chroma[2]) * w
+    ];
+  }
+  function assignGeometry(mesh, geometry) {
+    if (mesh.geometry) mesh.geometry.dispose();
+    mesh.geometry = geometry;
+  }
+
+  // A spherical ribbon (eye view) or a planar ring at distance D (macro view).
+  // Every vertex carries (chroma r,g,b, visibility * spectral peak). Because
+  // adjacent wavelengths are interpolated by the GPU, the result is a truly
+  // continuous spectrum, ordered red-outside/violet-inside for k=1 and the
+  // reverse for k=2.
+  function buildBandGeometry(d, k, placement, useOpen, sigma, whiteMix, res) {
+    var lo = BOW_DATA[k].minRho - 3 * sigma;
+    var hi = BOW_DATA[k].maxRho + 3 * sigma;
+    var na = res.az, nr = res.rad;
+    var profile = makeProfile(k, sigma);
+    var radData = new Array(nr + 1);
+    var ir;
+    for (ir = 0; ir <= nr; ir++) {
+      var ang = lerp(lo, hi, ir / nr);
+      var pr = profile(ang);
+      radData[ir] = {
+        theta: ang * DEG,
+        chroma: pr ? mixChroma(pr.chroma, whiteMix) : [0, 0, 0],
+        peak: pr ? pr.peak : 0
+      };
+    }
+    var count = (na + 1) * (nr + 1);
+    var positions = new Float32Array(count * 3);
+    var colors = new Float32Array(count * 4);
+    var dir = new THREE.Vector3();
+    var D = d.D_eff;
+    for (var iz = 0; iz <= na; iz++) {
+      var phi = -PI + TAU * iz / na;
+      var cp = Math.cos(phi), sp = Math.sin(phi);
+      for (ir = 0; ir <= nr; ir++) {
+        var vi = iz * (nr + 1) + ir;
+        var rd = radData[ir];
+        skyDirection(dir, rd.theta, phi, d.aDir, d.bDir);
+        if (placement === 'eye') {
+          positions[vi * 3] = dir.x * EYE_RADIUS;
+          positions[vi * 3 + 1] = dir.y * EYE_RADIUS;
+          positions[vi * 3 + 2] = dir.z * EYE_RADIUS;
+        } else {
+          var radial = D * Math.tan(rd.theta);
+          positions[vi * 3] = sp * radial;
+          positions[vi * 3 + 1] = d.aDir.y * D + d.bDir.y * cp * radial;
+          positions[vi * 3 + 2] = d.aDir.z * D + d.bDir.z * cp * radial;
+        }
+        var open = 1;
+        if (useOpen) {
+          var elev = Math.asin(clamp(dir.y, -1, 1)) * RAD;
+          var az = Math.atan2(dir.x, dir.z);
+          open = d.openAt(dir, elev, az);
+        }
+        colors[vi * 4] = rd.chroma[0];
+        colors[vi * 4 + 1] = rd.chroma[1];
+        colors[vi * 4 + 2] = rd.chroma[2];
+        colors[vi * 4 + 3] = rd.peak * open;
+      }
+    }
+    var indices = new Uint16Array(na * nr * 6);
+    var ii = 0;
+    for (var ia = 0; ia < na; ia++) {
+      for (ir = 0; ir < nr; ir++) {
+        var a0 = ia * (nr + 1) + ir;
+        var b0 = a0 + (nr + 1);
+        var a1 = a0 + 1;
+        var b1 = b0 + 1;
+        indices[ii++] = a0; indices[ii++] = b0; indices[ii++] = a1;
+        indices[ii++] = a1; indices[ii++] = b0; indices[ii++] = b1;
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 4));
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    return geo;
+  }
+
+  // The macro cone is drawn as a family of nested spectral ray-cones from the
+  // observer's eye to the ring at distance D. Each sheet has a constant
+  // wavelength radius; together they fill the 40.7–42.4° / 50.3–53.4° bands.
+  function buildConeGeometry(d, k, useOpen, sigma, whiteMix, res) {
+    var lo = BOW_DATA[k].minRho - 3 * sigma;
+    var hi = BOW_DATA[k].maxRho + 3 * sigma;
+    var na = res.az, nr = res.rad, nu = res.u;
+    var profile = makeProfile(k, sigma);
+    var D = d.D_eff;
+    var vertsPerSheet = (na + 1) * (nu + 1);
+    var count = (nr + 1) * vertsPerSheet;
+    var positions = new Float32Array(count * 3);
+    var colors = new Float32Array(count * 4);
+    var dir = new THREE.Vector3();
+    var sheet, iz, iu;
+    for (sheet = 0; sheet <= nr; sheet++) {
+      var ang = lerp(lo, hi, sheet / nr);
+      var theta = ang * DEG;
+      var pr = profile(ang);
+      var chroma = pr ? mixChroma(pr.chroma, whiteMix) : [0, 0, 0];
+      var peak = pr ? pr.peak : 0;
+      var radial = D * Math.tan(theta);
+      var sheetBase = sheet * vertsPerSheet;
+      for (iz = 0; iz <= na; iz++) {
+        var phi = -PI + TAU * iz / na;
+        var cp = Math.cos(phi), sp = Math.sin(phi);
+        skyDirection(dir, theta, phi, d.aDir, d.bDir);
+        var open = 1;
+        if (useOpen) {
+          var elev = Math.asin(clamp(dir.y, -1, 1)) * RAD;
+          var az = Math.atan2(dir.x, dir.z);
+          open = d.openAt(dir, elev, az);
+        }
+        for (iu = 0; iu <= nu; iu++) {
+          var u = iu / nu;
+          var vi = sheetBase + iz * (nu + 1) + iu;
+          positions[vi * 3] = sp * radial * u;
+          positions[vi * 3 + 1] = d.aDir.y * D * u + d.bDir.y * cp * radial * u;
+          positions[vi * 3 + 2] = d.aDir.z * D * u + d.bDir.z * cp * radial * u;
+          colors[vi * 4] = chroma[0];
+          colors[vi * 4 + 1] = chroma[1];
+          colors[vi * 4 + 2] = chroma[2];
+          // fade the cone sheets near the common apex: seven overlapping
+          // spectral sheets would otherwise sum into a white flare there.
+          colors[vi * 4 + 3] = peak * open * smoothstep(0.06, 0.56, u);
+        }
+      }
+    }
+    var indices = new Uint16Array((nr + 1) * na * nu * 6);
+    var ii = 0;
+    for (sheet = 0; sheet <= nr; sheet++) {
+      var base = sheet * vertsPerSheet;
+      for (iz = 0; iz < na; iz++) {
+        for (iu = 0; iu < nu; iu++) {
+          var v00 = base + iz * (nu + 1) + iu;
+          var v10 = v00 + (nu + 1);
+          var v01 = v00 + 1;
+          var v11 = v10 + 1;
+          indices[ii++] = v00; indices[ii++] = v10; indices[ii++] = v01;
+          indices[ii++] = v10; indices[ii++] = v11; indices[ii++] = v01;
+        }
+      }
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 4));
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    return geo;
+  }
+
+  function updateBowGeometry(d) {
+    var k, b;
+    if (view === 'eye') {
+      for (k = 1; k <= 2; k++) {
+        b = bowMeshes[k];
+        assignGeometry(b.eye, buildBandGeometry(d, k, 'eye', true, d.sigma, d.whiteMix, { az: 144, rad: 14 }));
+        // Above the h⊙ threshold the bow is declared gone: zero the additive
+        // gain so tiny profile wings cannot leave a residual bright sliver.
+        b.eyeMat.uniforms.uGain.value = d.sunEl >= BOW_DATA[k].maxRho ? 0 : d.totalGain * BOW_GAIN[k];
+      }
+    } else {
+      for (k = 1; k <= 2; k++) {
+        b = bowMeshes[k];
+        // ghost geometry: always present in the macro scene, independent of
+        // weather/brightness, so the geometric cone never vanishes visually.
+        assignGeometry(b.ringGhost, buildBandGeometry(d, k, 'ring', false, d.sigma, 0.035, { az: 112, rad: 11 }));
+        assignGeometry(b.coneGhost, buildConeGeometry(d, k, false, d.sigma, 0.035, { az: 48, rad: 5, u: 5 }));
+        // "observable" geometry: above horizon/terrain and outside cloud/mist
+        // occlusion. Its alpha is the same visibility mask used in eye view.
+        assignGeometry(b.ringBright, buildBandGeometry(d, k, 'ring', true, d.sigma, d.whiteMix, { az: 128, rad: 12 }));
+        assignGeometry(b.coneBright, buildConeGeometry(d, k, true, d.sigma, d.whiteMix, { az: 64, rad: 6, u: 5 }));
+        b.ringGhostMat.uniforms.uGain.value = 0.40;
+        b.coneGhostMat.uniforms.uGain.value = 0.050;
+        var angularOn = d.sunEl < BOW_DATA[k].maxRho;
+        b.ringBrightMat.uniforms.uGain.value = angularOn ? d.totalGain * BOW_GAIN[k] * 0.86 : 0;
+        b.coneBrightMat.uniforms.uGain.value = angularOn ? d.totalGain * BOW_GAIN[k] * 0.14 : 0;
+      }
+    }
+  }
+
+  // ------------------------------ rain/droplet cloud -----------------------
+  function updateRain(d) {
+    var P = d.params;
+    var local = d.localMist;
+    var N = local ? RAIN_COUNT_MIST : RAIN_COUNT_RAIN;
+    var pos = new Float32Array(N * 3);
+    var linePos = new Float32Array(N * 6);
+    var rnd = seeded(local ? 311 : 519);
+    var D = d.D_eff;
+    var center = new THREE.Vector3();
+    var i, off = new THREE.Vector3();
+    if (local) {
+      center.copy(d.apex).addScaledVector(d.mistDir, D);
+      var right = new THREE.Vector3(1, 0, 0);
+      var upT = new THREE.Vector3(0, 1, 0).addScaledVector(d.mistDir, -d.mistDir.y).normalize();
+      var rx = 0.46 * D, ry = 0.34 * D, rz = 0.40 * D;
+      for (i = 0; i < N; i++) {
+        var ux, uy, uz, rr;
+        do {
+          ux = rnd() * 2 - 1; uy = rnd() * 2 - 1; uz = rnd() * 2 - 1;
+          rr = ux * ux + uy * uy + uz * uz;
+        } while (rr > 1 || rr < 1e-5);
+        off.copy(center).addScaledVector(right, ux * rx).addScaledVector(upT, uy * ry).addScaledVector(d.mistDir, uz * rz);
+        writeDrop(i, off, pos, linePos, rnd, local);
+      }
+    } else {
+      center.copy(d.apex).addScaledVector(d.aDir, D);
+      var rim = D * Math.tan(d.rainRimAngleDeg * DEG);
+      for (i = 0; i < N; i++) {
+        var rad = rim * Math.sqrt((i + 0.37) / N);
+        var ang = i * 2.399963229728653 + (rnd() - 0.5) * 0.24;
+        var jitter = (rnd() - 0.5) * 0.30;
+        off.copy(center)
+          .addScaledVector(d.bDir, Math.cos(ang) * rad)
+          .addScaledVector(d.e2, Math.sin(ang) * rad)
+          .addScaledVector(d.aDir, jitter);
+        writeDrop(i, off, pos, linePos, rnd, local);
+      }
+    }
+    var active = P.humidity <= 0.001 ? 0 : Math.round(N * clamp(0.04 + 0.96 * P.humidity, 0, 1) * (local ? 0.85 : 1));
+    var gp = new THREE.BufferGeometry();
+    gp.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    gp.setDrawRange(0, active);
+    assignGeometry(rainPoints, gp);
+    var gl = new THREE.BufferGeometry();
+    gl.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+    gl.setDrawRange(0, active * 2);
+    assignGeometry(rainLines, gl);
+  }
+  function writeDrop(i, p, pos, linePos, rnd, local) {
+    pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+    var len = (local ? 0.035 : 0.045) + rnd() * (local ? 0.055 : 0.08);
+    var dark = len * 0.5;
+    linePos[i * 6] = p.x; linePos[i * 6 + 1] = p.y - dark; linePos[i * 6 + 2] = p.z;
+    linePos[i * 6 + 3] = p.x; linePos[i * 6 + 4] = p.y + dark; linePos[i * 6 + 5] = p.z;
+  }
+
+  // --------------------------- cloud visual update -------------------------
+  function updateClouds(d) {
+    var P = d.params;
+    var show = P.cloudThickness > 0.015;
+    cloudEntries.forEach(function (entry) {
+      entry.group.visible = show;
+      entry.group.position.set(entry.anchor.x, d.cloudY, entry.anchor.z);
+      entry.group.scale.setScalar(entry.anchor.size * d.cloudScale);
+    });
+    sunCloudGroup.visible = d.sunCloudFade > 0.02;
+    if (sunCloudGroup.visible) {
+      sunCloudGroup.position.copy(d.sunCloudPos);
+      sunCloudGroup.scale.setScalar(Math.max(0.001, d.sunCloudScale));
+    }
+    cloudMeshMat.opacity = clamp(0.17 + 0.34 * P.cloudThickness, 0, 0.54);
+    cloudPointsMat.opacity = clamp(0.30 + 0.45 * P.cloudThickness, 0, 0.76);
+    cloudPointsMat.size = 0.52 * d.cloudScale;
+  }
+
+  // ----------------------------- Sun update --------------------------------
+  function updateSun(d) {
+    var P = d.params;
+    sunGroup.position.copy(d.sunPos);
+    sunLight.position.copy(d.apex).addScaledVector(d.sDir, 40);
+    sunLight.target.position.copy(d.apex);
+    sunLight.target.updateMatrixWorld();
+    var day = smoothstep(-4, 10, P.sunEl);
+    var cloudVis = clamp(d.cloudTrans, 0, 1);
+    var sunPower = 0.45 + 0.55 * clamp(P.sunIntensity, 0, 2);
+    sunLight.intensity = (0.92 + 0.20 * day) * sunPower * (0.55 + 0.45 * cloudVis);
+    var lc = mixColor([1.0, 0.67, 0.42], [1.0, 0.94, 0.82], day);
+    sunLight.color.setRGB(lc[0], lc[1], lc[2]);
+    hemiLight.intensity = 0.78 + 0.12 * day;
+    // Thick cloud lowers the visible solar glow and coherent parallel rays,
+    // mirroring the reduction of direct sunlight used by the bow brightness.
+    sunHaloInner.material.opacity = 0.9 * (0.30 + 0.70 * cloudVis);
+    sunHaloOuter.material.opacity = 0.3 * (0.22 + 0.78 * cloudVis);
+    sunRays.material.opacity = 0.36 * (0.22 + 0.78 * cloudVis);
+
+    // Parallel rays: eight parallel line segments around the Sun direction.
+    var p1 = new THREE.Vector3(0, 1, 0).cross(d.sDir);
+    if (p1.lengthSq() < 1e-6) p1.set(1, 0, 0);
+    p1.normalize();
+    var p2 = d.sDir.clone().cross(p1).normalize();
+    var offs = [[-1.7, -1.9], [0, -2.15], [1.7, -1.9], [-2.05, 0], [2.05, 0], [-1.7, 1.9], [0, 2.15], [1.7, 1.9]];
+    var arr = new Float32Array(offs.length * 6);
+    var rayLen = clamp(d.sunDist * 0.40, 3.0, 7.0);
+    var o = 0;
+    offs.forEach(function (s) {
+      var sx = d.sDir.x * -1.15 + p1.x * s[0] + p2.x * s[1];
+      var sy = d.sDir.y * -1.15 + p1.y * s[0] + p2.y * s[1];
+      var sz = d.sDir.z * -1.15 + p1.z * s[0] + p2.z * s[1];
+      var ex = d.sDir.x * -rayLen + p1.x * s[0] + p2.x * s[1];
+      var ey = d.sDir.y * -rayLen + p1.y * s[0] + p2.y * s[1];
+      var ez = d.sDir.z * -rayLen + p1.z * s[0] + p2.z * s[1];
+      arr[o++] = sx; arr[o++] = sy; arr[o++] = sz;
+      arr[o++] = ex; arr[o++] = ey; arr[o++] = ez;
+    });
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+    assignGeometry(sunRays, g);
+  }
+
+  // --------------------- observer / guide / horizon -------------------------
+  function updateObserverScene(d) {
+    personGroup.position.set(0, d.altScene, 0);
+    if (d.altScene > 0.03 && view === 'macro') {
+      guideLine.visible = true;
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+        0, 0.025, 0, 0, d.apex.y, 0
+      ]), 3));
+      assignGeometry(guideLine, g);
+      guideLine.computeLineDistances();
+    } else {
+      guideLine.visible = false;
+    }
+  }
+
+  function buildTerrainGeometry(d) {
+    var N = 180, rows = 2;
+    var positions = new Float32Array((N + 1) * rows * 3);
+    var colors = new Float32Array((N + 1) * rows * 4);
+    var topCol = [0.030, 0.078, 0.086];
+    var botCol = [0.007, 0.018, 0.024];
+    for (var i = 0; i <= N; i++) {
+      var az = -PI + TAU * i / N;
+      var topElev = (-d.gammaDeg + terrainBumpDeg(az)) * DEG;
+      var botElev = (-d.gammaDeg - 9) * DEG;
+      var ca = Math.cos(az), sa = Math.sin(az);
+      [topElev, botElev].forEach(function (el, row) {
+        var vi = i * rows + row;
+        var ce = Math.cos(el);
+        positions[vi * 3] = sa * ce * TERRAIN_RADIUS;
+        positions[vi * 3 + 1] = Math.sin(el) * TERRAIN_RADIUS;
+        positions[vi * 3 + 2] = ca * ce * TERRAIN_RADIUS;
+        var c = row === 0 ? topCol : botCol;
+        colors[vi * 4] = c[0]; colors[vi * 4 + 1] = c[1]; colors[vi * 4 + 2] = c[2]; colors[vi * 4 + 3] = 1;
+      });
+    }
+    var idx = new Uint16Array(N * 6);
+    var ii = 0;
+    for (i = 0; i < N; i++) {
+      var t0 = i * 2, b0 = t0 + 1, t1 = (i + 1) * 2, b1 = t1 + 1;
+      idx[ii++] = t0; idx[ii++] = b0; idx[ii++] = t1;
+      idx[ii++] = t1; idx[ii++] = b0; idx[ii++] = b1;
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 4));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    return g;
+  }
+  function updateTerrain(d) {
+    assignGeometry(terrainMesh, buildTerrainGeometry(d));
+  }
+
+  // ------------------------------ axis & labels -----------------------------
+  function updateAxis(d) {
+    var len = d.D_eff * 1.16;
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+      0, 0, 0, d.aDir.x * len, d.aDir.y * len, d.aDir.z * len
+    ]), 3));
+    assignGeometry(axisLine, g);
+    axisLine.computeLineDistances();
+    antiPoint.position.copy(d.aDir).multiplyScalar(len);
+  }
+
+  function updateLabels(d) {
+    function suffix(st) {
+      if (st.code === 'gone' || st.code === 'blocked' || st.code === 'dark') return '不可观测';
+      return '可见 ' + st.pct + '%';
+    }
+    labelEls.primary.textContent = '主虹 k=1 · ' + suffix(d.status[1]);
+    labelEls.secondary.textContent = '副虹 k=2 · ' + suffix(d.status[2]);
+
+    var dir = new THREE.Vector3();
+    function ringPoint(rhoDeg, phi, extra) {
+      var rho = rhoDeg * DEG;
+      skyDirection(dir, rho, phi, d.aDir, d.bDir);
+      return d.apex.clone().addScaledVector(dir, (d.D_eff + extra) / Math.cos(rho));
+    }
+    labelAnchors.primary.copy(ringPoint(BOW_DATA[1].maxRho, -0.9, 0.55)).addScaledVector(d.bDir, 0.16);
+    labelAnchors.secondary.copy(ringPoint(BOW_DATA[2].maxRho, -0.2, 0.6)).addScaledVector(d.bDir, 0.18);
+    labelAnchors.axis.copy(d.apex).addScaledVector(d.aDir, d.D_eff * 1.16).addScaledVector(d.bDir, 0.26);
+    labelAnchors.sun.copy(d.sunPos).add(new THREE.Vector3(0.1, -0.98, 0));
+    labelAnchors.observer.copy(d.apex).add(new THREE.Vector3(0.95, 1.15, 0));
+  }
+
+  // ------------------------------- camera ----------------------------------
+  function eyeFovFor(aspect) {
+    if (aspect < 0.72) return 92;
+    if (aspect < 1.0) return 84;
+    if (aspect < 1.35) return 77;
+    if (aspect < 1.8) return 72;
+    return 69;
+  }
+  function macroFovFor(aspect) {
+    if (aspect < 0.8) return 50;
+    if (aspect < 1.1) return 46;
+    if (aspect < 1.5) return 42;
+    return 40;
+  }
+  function macroBaseRadius(aspect) {
+    return 31 + Math.max(0, 1.25 - aspect) * 11;
+  }
+  function resetViewAngles() {
+    eyeLook.yaw = 0; eyeLook.pitch = 14; eyeLook.zoom = 1;
+    orbit.theta = 0.55; orbit.phi = 1.28; orbit.zoom = 1.15; orbit.target.set(0, -0.55, 0.55);
+  }
+  function applyCamera() {
+    if (!state) return;
+    var aspect = camera.aspect || 1;
+    if (view === 'eye') {
+      camera.position.copy(state.apex);
+      var pitch = eyeLook.pitch * DEG, yaw = eyeLook.yaw * DEG;
+      var cp = Math.cos(pitch);
+      camera.lookAt(
+        state.apex.x + Math.sin(yaw) * cp,
+        state.apex.y + Math.sin(pitch),
+        state.apex.z + Math.cos(yaw) * cp
+      );
+      camera.fov = clamp(eyeFovFor(aspect) / eyeLook.zoom, 24, 112);
+    } else {
+      // Auto-fit larger rain curtains / higher observers: scene distances are
+      // schematic, so the camera gently pulls back as D or the apex grows.
+      var fit = 1 + 0.09 * Math.max(0, state.D_eff - 4.392) + 0.04 * Math.max(0, state.altScene);
+      var radius = macroBaseRadius(aspect) * fit / (orbit.zoom || 1);
+      var targetY = orbit.target.y - 2.6 * (fit - 1);
+      var sph = Math.sin(orbit.phi);
+      camera.position.set(
+        orbit.target.x + radius * sph * Math.sin(orbit.theta),
+        targetY + radius * Math.cos(orbit.phi),
+        orbit.target.z + radius * sph * Math.cos(orbit.theta)
+      );
+      camera.lookAt(orbit.target.x, targetY, orbit.target.z);
+      camera.fov = macroFovFor(aspect);
+    }
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+
+  // ------------------------------- label DOM --------------------------------
+  var lblProj = new THREE.Vector3();
+  function updateLabelPositions() {
+    if (view !== 'macro') return;
+    var w = stage.clientWidth, h = stage.clientHeight;
+    // Keep labels clear of the taller phone / tablet header; the desktop
+    // header is short enough that labels near the top can show safely.
+    var topSafe = w < 1024 ? 132 : 14;
+    var botSafe = 76;
+    var placedRects = [];
+    function place(el, p) {
+      lblProj.copy(p).project(camera);
+      var x = (lblProj.x * 0.5 + 0.5) * w;
+      var y = (-lblProj.y * 0.5 + 0.5) * h;
+      var inView = lblProj.z > -1 && lblProj.z < 1 && x > 8 && x < w - 8 && y > topSafe && y < h - botSafe;
+      var halfW = el.offsetWidth / 2, halfH = el.offsetHeight / 2;
+      if (inView && (x - halfW < 4 || x + halfW > w - 4)) inView = false;
+      var rect = { l: x - halfW - 3, r: x + halfW + 3, t: y - halfH - 3, b: y + halfH + 3 };
+      if (inView) {
+        // Keep labels readable: a lower-priority label is hidden rather than
+        // drawn on top of a higher-priority one (common at very small L).
+        for (var i = 0; i < placedRects.length; i++) {
+          var q = placedRects[i];
+          if (!(rect.r <= q.l || rect.l >= q.r || rect.b <= q.t || rect.t >= q.b)) {
+            inView = false;
+            break;
+          }
+        }
+      }
+      el.style.visibility = inView ? 'visible' : 'hidden';
+      if (inView) placedRects.push(rect);
+      el.style.left = x.toFixed(1) + 'px';
+      el.style.top = y.toFixed(1) + 'px';
+    }
+    // priority: Sun, primary, secondary, observer, axis
+    place(labelEls.sun, labelAnchors.sun);
+    place(labelEls.primary, labelAnchors.primary);
+    place(labelEls.secondary, labelAnchors.secondary);
+    place(labelEls.observer, labelAnchors.observer);
+    place(labelEls.axis, labelAnchors.axis);
+  }
+
+  // ----------------------------- view switching -----------------------------
+  function applyViewState() {
+    var isEye = view === 'eye';
+    stage.dataset.view = view;
+    eyeRig.visible = isEye;
+    macroBowsGroup.visible = !isEye;
+    earthGroup.visible = !isEye;
+    sunGroup.visible = !isEye;
+    personGroup.visible = !isEye;
+    macroMisc.visible = !isEye;
+    macroStars.visible = !isEye;
+
+    rainPoints.renderOrder = isEye ? 4 : 3;
+    rainLines.renderOrder = isEye ? 4 : 3;
+    rainMatPoints.size = isEye ? 0.036 : 0.14;
+    rainMatPoints.opacity = isEye ? 0.34 : 0.7;
+    rainMatLines.opacity = isEye ? 0.10 : 0.22;
+    cloudRenderables.forEach(function (o) { o.renderOrder = isEye ? 6 : 4; });
+
+    viewEyeBtn.classList.toggle('active', isEye);
+    viewEyeBtn.setAttribute('aria-pressed', isEye ? 'true' : 'false');
+    viewMacroBtn.classList.toggle('active', !isEye);
+    viewMacroBtn.setAttribute('aria-pressed', !isEye ? 'true' : 'false');
+
+    applyCamera();
+  }
+
+  // ----------------------------- physics panel ------------------------------
+  function updateProbe() {
+    var pr = $('probeRange');
+    if (!pr) return;
+    var nm = probeWavelength;
+    setText('probeOut', nm + ' nm');
+    var p = stationaryRay(nm, 1), s = stationaryRay(nm, 2);
+    setText('nVal', p.n.toFixed(5));
+    setText('rVal', p.rDeg.toFixed(2) + '°');
+    setText('probeDetail', '主虹 i₁ = ' + p.iDeg.toFixed(2) + '° → r₁ = ' + p.rDeg.toFixed(2) +
+      '° → δ₁ = ' + p.deltaDeg.toFixed(2) + '°；副虹 i₂ = ' + s.iDeg.toFixed(2) + '° → r₂ = ' +
+      s.rDeg.toFixed(2) + '° → δ₂ = ' + s.deltaDeg.toFixed(2) + '°');
+    var pct = clamp((nm - WL_MIN) / (WL_MAX - WL_MIN) * 100, 0, 100);
+    var marker = $('probeMarker');
+    if (marker) marker.style.left = pct.toFixed(2) + '%';
+    pr.style.setProperty('--fill', pct.toFixed(2) + '%');
+    pr.value = String(nm);
+  }
+
+  function reasonForView(st) {
+    var r = st.reason;
+    if (view === 'macro') {
+      if (st.code === 'gone' || st.code === 'blocked' || st.code === 'dark') r += '；宏观几何仍保留（不可观测）';
+      else if (st.code === 'partial') r += '；宏观几何完整保留';
+    }
+    return r;
+  }
+  function setTag(id, cls, text) {
+    var el = $(id);
+    if (!el) return;
+    el.className = 'tag ' + cls;
+    el.textContent = text;
+  }
+  function pairRadius(a, b, useKm) {
+    return useKm ? a.toFixed(2) + ' / ' + b.toFixed(2) + ' km' : Math.round(a * 1000) + ' / ' + Math.round(b * 1000) + ' m';
+  }
+
+  function updatePanel(d) {
+    var P = d.params;
+    var h = P.sunEl;
+    var pStat = d.status[1], sStat = d.status[2];
+    var isEye = view === 'eye';
+
+    // mode labels
+    var modeTitle = isEye ? '人眼视角 · 可观测霓虹' : '宏观视角 · 实际几何';
+    var modeSub = isEye
+      ? '仅显示视锥内、地平线 / 地形 / 云层未遮挡的弧段；太阳位于观察者背后'
+      : '完整锥面与圆环均保留；亮色为可观测弧段，暗色仅表示几何存在';
+    setText('vbTitle', modeTitle);
+    setText('modeBannerTitle', modeTitle);
+    setText('modeBannerSub', modeSub);
+    setText('panelView', isEye ? '当前：人眼视角 · 仅显示可观测霓虹弧段' : '当前：宏观视角 · 实际几何（含不可观测部分）');
+    setText('vbSub', isEye
+      ? '太阳在背后 · 反日轴向下 ' + h.toFixed(1) + '° · 主虹' + pStat.tag + '，副虹' + sStat.tag
+      : '完整地球 / 太阳 / 双虹视锥 · 亮色为可观测弧段，暗色为不可观测几何');
+
+    // overall status dot
+    var anyVis = pStat.code === 'visible' || pStat.code === 'partial' || sStat.code === 'visible' || sStat.code === 'partial';
+    var dotCls = !anyVis ? ' off' : ((pStat.code === 'visible' && sStat.code === 'visible') ? '' : ' warn');
+    $('vbDot').className = 'vb-dot' + dotCls;
+    $('mbDot').className = 'mb-dot' + dotCls;
+
+    // criteria + arc status rows
+    var pPass = h < THRESHOLD_PRIMARY, sPass = h < THRESHOLD_SECONDARY;
+    setText('critPrimary', 'h⊙ ' + h.toFixed(1) + '° < ' + THRESHOLD_PRIMARY.toFixed(1) + '°');
+    setText('critSecondary', 'h⊙ ' + h.toFixed(1) + '° < ' + THRESHOLD_SECONDARY.toFixed(1) + '°');
+    setTag('critPrimaryTag', pPass ? 'ok' : 'off', pPass ? '通过' : '超过');
+    setTag('critSecondaryTag', sPass ? 'ok' : 'off', sPass ? '通过' : '超过');
+    setTag('bowPrimaryTag', pStat.cls, pStat.tag);
+    setTag('bowSecondaryTag', sStat.cls, sStat.tag);
+    setText('bowPrimaryReason', reasonForView(pStat));
+    setText('bowSecondaryReason', reasonForView(sStat));
+    setText('gammaVal', d.gammaDeg.toFixed(2) + '°');
+    setText('arcFrac', '主 ' + pStat.pct + '% · 副 ' + sStat.pct + '%');
+    setText('legendPct', '主虹 ' + pStat.tag + ' · 副虹 ' + sStat.tag);
+
+    // bow minimum-deviation endpoints (red / violet) from the model
+    setText('pDeltaRed', BOW_DATA[1].red.deltaDeg.toFixed(2) + '°');
+    setText('pRhoRed', BOW_DATA[1].red.rhoDeg.toFixed(2) + '°');
+    setText('pDeltaViolet', BOW_DATA[1].violet.deltaDeg.toFixed(2) + '°');
+    setText('pRhoViolet', BOW_DATA[1].violet.rhoDeg.toFixed(2) + '°');
+    setText('sDeltaRed', BOW_DATA[2].red.deltaDeg.toFixed(2) + '°');
+    setText('sRhoRed', BOW_DATA[2].red.rhoDeg.toFixed(2) + '°');
+    setText('sDeltaViolet', BOW_DATA[2].violet.deltaDeg.toFixed(2) + '°');
+    setText('sRhoViolet', BOW_DATA[2].violet.rhoDeg.toFixed(2) + '°');
+
+    // physical bow radius R = L tan(rho), using the current distance L
+    var L = P.rainDistance;
+    var useKm = L >= 1;
+    var rPR = L * Math.tan(BOW_DATA[1].red.rho), rPV = L * Math.tan(BOW_DATA[1].violet.rho);
+    var sRR = L * Math.tan(BOW_DATA[2].red.rho), sSV = L * Math.tan(BOW_DATA[2].violet.rho);
+    setText('rPrimary', pairRadius(rPR, rPV, useKm));
+    setText('rSecondary', pairRadius(sRR, sSV, useKm));
+
+    // brightness / transmission factors
+    setText('fCloud', d.cloudTrans.toFixed(2));
+    setText('fDust', d.dustTrans.toFixed(2));
+    setText('fSupply', d.supply.toFixed(2));
+    setText('fSun', P.sunIntensity.toFixed(2) + '×');
+    setText('fTotal', d.totalGain.toFixed(2));
+    setText('fSunDiam', P.sunDiam.toFixed(2) + '°');
+    $('mCloud').style.width = (clamp(d.cloudTrans, 0, 1) * 100).toFixed(1) + '%';
+    $('mDust').style.width = (clamp(d.dustTrans, 0, 1) * 100).toFixed(1) + '%';
+    $('mSupply').style.width = (clamp(d.supply, 0, 1) * 100).toFixed(1) + '%';
+    $('mSun').style.width = (clamp(P.sunIntensity / 2, 0, 1) * 100).toFixed(1) + '%';
+    $('mTotal').style.width = (clamp(d.totalGain / 2, 0, 1) * 100).toFixed(1) + '%';
+    $('mSunDiam').style.width = (clamp(P.sunDiam, 0, 1) * 100).toFixed(1) + '%';
+
+    $('paramChips').innerHTML =
+      '<span class="chip">水滴 <b>' + Math.round(P.dropRadius) + ' μm</b></span>' +
+      '<span class="chip">湿度 <b>' + Math.round(P.humidity * 100) + '%</b></span>' +
+      '<span class="chip">云层 <b>' + P.cloudHeight.toFixed(1) + ' km / T ' + P.cloudThickness.toFixed(2) + '</b></span>' +
+      '<span class="chip">L <b>' + (P.rainDistance < 1 ? Math.round(P.rainDistance * 1000) + ' m' : P.rainDistance.toFixed(2) + ' km') + '</b></span>';
+    if (P.localMist) {
+      $('scaleNote').innerHTML = '局部水雾开启：只保留观察者前上方约 27° 水雾天区内的弧段；R<sub>bow</sub> 仍按 L tan α 计算，宏观水雾团为示意缩放。';
+    } else {
+      $('scaleNote').innerHTML = 'L 只缩放虹的物理半径 R<sub>bow</sub>，不改变视角；宏观场景采用示意尺度，角度与遮挡关系按模型计算。';
+    }
+    syncWheel();
+  }
+
+  // --------------------------- master update --------------------------------
+  function updateAll() {
+    var d = computeDerived();
+    state = d;
+    eyeRig.position.copy(d.apex);
+    macroBowsGroup.position.copy(d.apex);
+    updateSkyUniforms(d);
+    updateSun(d);
+    updateClouds(d);
+    updateRain(d);
+    updateTerrain(d);
+    updateBowGeometry(d);
+    updateObserverScene(d);
+    updateAxis(d);
+    updateLabels(d);
+    applyViewState();
+    updatePanel(d);
+  }
+
+  // ------------------------------ wheel menu --------------------------------
+  var lastWheelFocus = null;
+  var needsUpdate = false;
+  var dragState = null;
+  var pinchState = null;
+  var activePointers = new Map();
+  var lp = { active: false, timer: 0, x: 0, y: 0, id: null };
+  var downPointers = new Set();
+  var wheelPos = { x: 24, y: 100, userMoved: false };
+  var wheelDrag = null;
+
+  function scheduleUpdate() { needsUpdate = true; }
+
+  // ---------------------- floating wheel positioning ------------------------
+  function setWheelPosition(x, y) {
+    var w = wheelShell.offsetWidth || 320;
+    var h = wheelShell.offsetHeight || 320;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var margin = 8;
+    x = clamp(x, margin, Math.max(margin, vw - w - margin));
+    y = clamp(y, margin, Math.max(margin, vh - h - margin));
+    wheelPos.x = x;
+    wheelPos.y = y;
+    wheelShell.style.left = Math.round(x) + 'px';
+    wheelShell.style.top = Math.round(y) + 'px';
+  }
+  function defaultWheelPosition(w, h) {
+    var vw = window.innerWidth;
+    var margin = vw >= 1024 ? 24 : 12;
+    // Wide screens: park below the header controls on the right, away from
+    // the central globe / double-bow view. Narrow screens: park over the
+    // lower panel so the 3D stage stays fully visible while browsing.
+    // Either way the wheel can then be dragged anywhere.
+    var top;
+    if (vw < 1024) {
+      top = window.innerHeight - h - 12;
+    } else {
+      var header = document.querySelector('.stage-header');
+      top = header ? header.getBoundingClientRect().bottom + 8 : 120;
+    }
+    return { x: vw - w - margin, y: top };
+  }
+  function placeWheel() {
+    if (!wheelOpen) return;
+    if (!wheelPos.userMoved) {
+      var p = defaultWheelPosition(wheelShell.offsetWidth, wheelShell.offsetHeight);
+      setWheelPosition(p.x, p.y);
+    } else {
+      setWheelPosition(wheelPos.x, wheelPos.y);
+    }
+  }
+  function startWheelDrag(e) {
+    if (!wheelOpen) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.isPrimary === false) return;
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('button, input, .adjust-card')) return;
+    if (!t.closest('.wheel-head') && !t.closest('.wheel')) return;
+    wheelDrag = {
+      id: e.pointerId, startX: e.clientX, startY: e.clientY,
+      baseX: wheelPos.x, baseY: wheelPos.y, moved: false
+    };
+    try { wheelShell.setPointerCapture(e.pointerId); } catch (err) {}
+    wheelShell.classList.add('dragging');
+    if (e.cancelable) e.preventDefault();
+  }
+  function moveWheelDrag(e) {
+    if (!wheelDrag || e.pointerId !== wheelDrag.id) return;
+    var dx = e.clientX - wheelDrag.startX;
+    var dy = e.clientY - wheelDrag.startY;
+    if (!wheelDrag.moved && Math.hypot(dx, dy) > 3) {
+      wheelDrag.moved = true;
+      wheelPos.userMoved = true;
+    }
+    if (wheelDrag.moved) setWheelPosition(wheelDrag.baseX + dx, wheelDrag.baseY + dy);
+  }
+  function endWheelDrag(e) {
+    if (!wheelDrag || e.pointerId !== wheelDrag.id) return;
+    try { wheelShell.releasePointerCapture(e.pointerId); } catch (err) {}
+    wheelShell.classList.remove('dragging');
+    wheelDrag = null;
+  }
+
+  function buildOrbitButtons() {
+    var n = PARAM_DEFS.length;
+    var radiusPct = 35.5;
+    PARAM_DEFS.forEach(function (def, idx) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'orbit-btn';
+      btn.dataset.key = def.key;
+      btn.style.setProperty('--accent', def.accent);
+      var ang = -PI / 2 + idx * TAU / n;
+      btn.style.left = (50 + radiusPct * Math.cos(ang)).toFixed(2) + '%';
+      btn.style.top = (50 + radiusPct * Math.sin(ang)).toFixed(2) + '%';
+      btn.innerHTML = '<span class="ob-name">' + def.short + '</span><span class="ob-val"></span>';
+      btn.title = def.name;
+      btn.addEventListener('click', function () { selectWheelParam(def.key); });
+      orbitButtonsEl.appendChild(btn);
+      orbitButtons[def.key] = btn;
+    });
+  }
+
+  function syncWheel() {
+    PARAM_DEFS.forEach(function (def) {
+      var btn = orbitButtons[def.key];
+      if (!btn) return;
+      var v = PARAMS[def.key];
+      var pct = def.binary ? (v ? 100 : 0) : clamp((v - def.min) / (def.max - def.min) * 100, 0, 100);
+      btn.style.setProperty('--p', pct.toFixed(1));
+      var valEl = btn.querySelector('.ob-val');
+      if (valEl) valEl.textContent = def.fmt(v);
+      btn.classList.toggle('selected', wheelSelection === def.key);
+      btn.setAttribute('aria-label', def.name + '，当前 ' + def.fmt(v));
+    });
+    if (wheelCenterLabel) wheelCenterLabel.textContent = wheelSelection ? '确认' : '关闭';
+    if (wheelCenter) {
+      wheelCenter.classList.toggle('confirm', !!wheelSelection);
+      wheelCenter.setAttribute('aria-label', wheelSelection ? '确认并关闭参数轮盘' : '关闭参数轮盘');
+    }
+    if (wheelSelection) syncAdjustDisplay();
+  }
+
+  function buildAdjustCard(key) {
+    var def = PARAM_MAP[key];
+    var val = PARAMS[key];
+    adjustCard.style.setProperty('--accent', def.accent);
+    if (def.binary) {
+      adjustCard.innerHTML =
+        '<div class="ac-head"><div><div class="ac-kicker">Binary switch</div><h3 class="ac-title">' + def.name + '</h3></div>' +
+        '<div class="ac-value"></div></div>' +
+        '<p class="ac-hint">' + def.hint + '</p>' +
+        '<div class="ac-binary" id="acBinary">' +
+        '<button type="button" class="ac-bin-btn" data-val="0">关 · 整幅雨幕</button>' +
+        '<button type="button" class="ac-bin-btn" data-val="1">开 · 局部水雾</button>' +
+        '</div>' +
+        '<div class="ac-foot"><span>选择后场景与下方物理量立即更新</span><span>中心按钮 <kbd>确认</kbd> 关闭</span></div>';
+      adjustCard.querySelectorAll('.ac-bin-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          commitParam(key, parseInt(btn.getAttribute('data-val'), 10));
+        });
+      });
+    } else {
+      adjustCard.innerHTML =
+        '<div class="ac-head"><div><div class="ac-kicker">Adjust parameter</div><h3 class="ac-title">' + def.name + '</h3></div>' +
+        '<div class="ac-value"></div></div>' +
+        '<p class="ac-hint">' + def.hint + '</p>' +
+        '<div class="ac-controls">' +
+        '<button type="button" class="ac-step" data-dir="-1" aria-label="减小">−</button>' +
+        '<input type="range" class="ac-slider" id="acInput" min="' + def.min + '" max="' + def.max + '" step="' + def.step + '" value="' + val + '" aria-label="' + def.name + '">' +
+        '<button type="button" class="ac-step" data-dir="1" aria-label="增大">+</button>' +
+        '</div>' +
+        '<div class="ac-range"><span>' + def.fmt(def.min) + '</span><span>' + def.fmt(def.max) + '</span></div>' +
+        '<div class="ac-foot"><span>拖动滑块或点击 − / + 微调</span><span>范围 ' + def.fmt(def.min) + ' – ' + def.fmt(def.max) + '</span></div>';
+      var input = adjustCard.querySelector('#acInput');
+      input.addEventListener('input', function () {
+        commitParam(key, parseFloat(input.value));
+      });
+      adjustCard.querySelectorAll('.ac-step').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var dir = parseFloat(btn.getAttribute('data-dir'));
+          commitParam(key, PARAMS[key] + dir * def.step);
+        });
+      });
+    }
+    adjustCard.hidden = false;
+    syncAdjustDisplay();
+  }
+
+  function syncAdjustDisplay() {
+    if (!wheelSelection) return;
+    var def = PARAM_MAP[wheelSelection];
+    var v = PARAMS[wheelSelection];
+    var valEl = adjustCard.querySelector('.ac-value');
+    if (valEl) valEl.textContent = def.fmt(v);
+    if (def.binary) {
+      adjustCard.querySelectorAll('.ac-bin-btn').forEach(function (btn) {
+        btn.classList.toggle('active', (btn.getAttribute('data-val') === '1' ? 1 : 0) === v);
+      });
+    } else {
+      var input = $('acInput');
+      if (input) {
+        input.value = String(v);
+        var pct = clamp((v - def.min) / (def.max - def.min) * 100, 0, 100);
+        input.style.setProperty('--fill', pct.toFixed(1) + '%');
+      }
+    }
+  }
+
+  function commitParam(key, value) {
+    var def = PARAM_MAP[key];
+    if (def.binary) {
+      PARAMS[key] = value ? 1 : 0;
+    } else {
+      var v = Number(value);
+      if (!isFinite(v)) v = def.def;
+      PARAMS[key] = clamp(v, def.min, def.max);
+    }
+    scheduleUpdate();
+    syncWheel();
+  }
+
+  function selectWheelParam(key) {
+    wheelSelection = key;
+    wheelShell.classList.add('adjusting');
+    syncWheel();
+    buildAdjustCard(key);
+    syncWheel();
+    // The card changes the shell height: re-dock a never-moved wheel and pull
+    // a user-positioned wheel fully back inside the viewport if necessary.
+    placeWheel();
+  }
+
+  function openWheel() {
+    if (wheelOpen) return;
+    wheelOpen = true;
+    wheelSelection = null;
+    lastWheelFocus = document.activeElement;
+    wheelShell.classList.remove('adjusting', 'dragging');
+    wheelDrag = null;
+    adjustCard.hidden = true;
+    adjustCard.innerHTML = '';
+    wheelOverlay.classList.add('open');
+    wheelOverlay.setAttribute('aria-hidden', 'false');
+    if ($('wheelOpenBtn')) $('wheelOpenBtn').setAttribute('aria-expanded', 'true');
+    syncWheel();
+    placeWheel();
+    window.setTimeout(function () {
+      try { wheelCenter.focus({ preventScroll: true }); } catch (err) { wheelCenter.focus(); }
+    }, 80);
+  }
+
+  function closeWheel() {
+    if (!wheelOpen) return;
+    wheelOpen = false;
+    wheelSelection = null;
+    if (wheelDrag) {
+      try { wheelShell.releasePointerCapture(wheelDrag.id); } catch (err) {}
+      wheelDrag = null;
+    }
+    wheelOverlay.classList.remove('open');
+    wheelOverlay.setAttribute('aria-hidden', 'true');
+    if ($('wheelOpenBtn')) $('wheelOpenBtn').setAttribute('aria-expanded', 'false');
+    wheelShell.classList.remove('adjusting', 'dragging');
+    adjustCard.hidden = true;
+    adjustCard.innerHTML = '';
+    syncWheel();
+    if (lastWheelFocus && typeof lastWheelFocus.focus === 'function') {
+      try { lastWheelFocus.focus({ preventScroll: true }); } catch (err) {}
+    }
+    lastWheelFocus = null;
+  }
+
+  function showToast(text) {
+    if (!toastEl) return;
+    toastEl.textContent = text;
+    toastEl.classList.add('show');
+    if (toastTimer) window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(function () { toastEl.classList.remove('show'); }, 2300);
+  }
+
+  function cancelLongPress() {
+    if (lp.timer) {
+      window.clearTimeout(lp.timer);
+      lp.timer = 0;
+    }
+    lp.active = false;
+  }
+  function armLongPress(e) {
+    if (wheelOpen) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.isPrimary === false) return;
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('button, input, a, label, .scene-label, .wheel-overlay, .stage-controls')) return;
+    if (!t.closest('#stage') && !t.closest('#panel')) return;
+    cancelLongPress();
+    lp.active = true;
+    lp.x = e.clientX; lp.y = e.clientY; lp.id = e.pointerId;
+    lp.timer = window.setTimeout(function () {
+      if (!lp.active) return;
+      lp.timer = 0;
+      lp.active = false;
+      suppressClickUntil = performance.now() + 520;
+      openWheel();
+    }, 400);
+  }
+
+  // ---------------------------- global handlers -----------------------------
+  window.addEventListener('pointerdown', function (e) {
+    downPointers.add(e.pointerId);
+    if (downPointers.size > 1) {
+      cancelLongPress();
+      return;
+    }
+    if (!wheelOpen) armLongPress(e);
+  }, true);
+  window.addEventListener('pointermove', function (e) {
+    if (lp.active && e.pointerId === lp.id) {
+      if (Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 9) cancelLongPress();
+    }
+  }, true);
+  window.addEventListener('pointerup', function (e) {
+    downPointers.delete(e.pointerId);
+    if (lp.active && e.pointerId === lp.id) cancelLongPress();
+  }, true);
+  window.addEventListener('pointercancel', function (e) {
+    downPointers.delete(e.pointerId);
+    cancelLongPress();
+  }, true);
+  window.addEventListener('blur', function () {
+    downPointers.clear();
+    cancelLongPress();
+    if (wheelDrag) {
+      wheelShell.classList.remove('dragging');
+      wheelDrag = null;
+    }
+  });
+  window.addEventListener('click', function (e) {
+    if (performance.now() < suppressClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+      suppressClickUntil = 0;
+    }
+  }, true);
+  document.addEventListener('contextmenu', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest('#app, .wheel-overlay') && !t.closest('input')) e.preventDefault();
+  });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && wheelOpen) {
+      closeWheel();
+      e.preventDefault();
+    }
+  });
+
+  // wheel-specific clicks
+  wheelCenter.addEventListener('click', function () { closeWheel(); });
+  wheelShell.addEventListener('pointerdown', startWheelDrag);
+  wheelShell.addEventListener('pointermove', moveWheelDrag);
+  wheelShell.addEventListener('pointerup', endWheelDrag);
+  wheelShell.addEventListener('pointercancel', endWheelDrag);
+
+  // ------------------------------ camera drag -------------------------------
+  canvas.addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (e.target !== canvas) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    if (activePointers.size === 1) {
+      dragState = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      stage.classList.add('dragging');
+    } else if (activePointers.size === 2) {
+      dragState = null;
+      stage.classList.remove('dragging');
+      var pts = Array.from(activePointers.values());
+      pinchState = {
+        dist: Math.max(1, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+        orbitZoom: orbit.zoom,
+        eyeZoom: eyeLook.zoom
+      };
+    }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePointers.size >= 2 && pinchState) {
+      var pts = Array.from(activePointers.values());
+      var dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      var factor = dist / pinchState.dist;
+      if (view === 'macro') orbit.zoom = clamp(pinchState.orbitZoom * factor, 0.65, 1.7);
+      else eyeLook.zoom = clamp(pinchState.eyeZoom * factor, 0.78, 1.4);
+      return;
+    }
+    if (dragState && dragState.id === e.pointerId) {
+      var dx = e.clientX - dragState.x, dy = e.clientY - dragState.y;
+      dragState.x = e.clientX; dragState.y = e.clientY;
+      if (view === 'macro') {
+        orbit.theta -= dx * 0.0056;
+        // Vertical grab: dragging down lifts the camera so the foreground
+        // ring follows the pointer downward (same grab feel as the eye view).
+        orbit.phi = clamp(orbit.phi - dy * 0.0050, 0.55, 1.55);
+      } else {
+        eyeLook.yaw = clamp(eyeLook.yaw - dx * 0.115, -78, 78);
+        eyeLook.pitch = clamp(eyeLook.pitch + dy * 0.10, -22, 72);
+      }
+    }
+  });
+  function endCanvasPointer(e) {
+    if (!activePointers.has(e.pointerId)) return;
+    activePointers.delete(e.pointerId);
+    try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (dragState && dragState.id === e.pointerId) dragState = null;
+    if (activePointers.size < 2) pinchState = null;
+    if (activePointers.size === 0) stage.classList.remove('dragging');
+  }
+  canvas.addEventListener('pointerup', endCanvasPointer);
+  canvas.addEventListener('pointercancel', endCanvasPointer);
+  canvas.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    var factor = Math.exp(-clamp(e.deltaY, -150, 150) * 0.0012);
+    if (view === 'macro') orbit.zoom = clamp(orbit.zoom * factor, 0.65, 1.7);
+    else eyeLook.zoom = clamp(eyeLook.zoom * factor, 0.78, 1.4);
+  }, { passive: false });
+
+  // ------------------------------ view / reset ------------------------------
+  function setView(next) {
+    if (next === view) return;
+    view = next;
+    resetViewAngles();
+    // A view switch needs the other family of geometry (sky ribbon vs cones).
+    updateAll();
+  }
+  viewEyeBtn.addEventListener('click', function () { setView('eye'); });
+  viewMacroBtn.addEventListener('click', function () { setView('macro'); });
+
+  function resetIdealState() {
+    closeWheel();
+    wheelPos.userMoved = false;
+    PARAM_DEFS.forEach(function (def) { PARAMS[def.key] = def.def; });
+    probeWavelength = 589;
+    updateProbe();
+    view = 'eye';
+    resetViewAngles();
+    updateAll();
+    showToast('已重置到理想态：点光源 · 无灰尘 · 500 μm 大水滴 · 双虹清晰');
+  }
+  $('resetBtn').addEventListener('click', resetIdealState);
+  $('wheelOpenBtn').addEventListener('click', function () {
+    if (wheelOpen) closeWheel(); else openWheel();
+  });
+
+  // Probe wavelength (panel inspection only; it does not alter the scene).
+  var probeRangeEl = $('probeRange');
+  if (probeRangeEl) {
+    probeRangeEl.addEventListener('input', function () {
+      probeWavelength = clamp(parseFloat(probeRangeEl.value) || 589, WL_MIN, WL_MAX);
+      updateProbe();
+    });
+  }
+
+  // -------------------------------- resizing --------------------------------
+  var resizeQueued = false;
+  function resize() {
+    resizeQueued = false;
+    var w = stage.clientWidth, h = stage.clientHeight;
+    if (w < 2 || h < 2) return;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    applyCamera();
+    if (wheelOpen) placeWheel();
+  }
+  function queueResize() {
+    if (resizeQueued) return;
+    resizeQueued = true;
+    window.requestAnimationFrame(resize);
+  }
+  window.addEventListener('resize', queueResize);
+  window.addEventListener('orientationchange', function () { window.setTimeout(queueResize, 130); });
+  if (window.ResizeObserver) {
+    try {
+      var ro = new ResizeObserver(queueResize);
+      ro.observe(stage);
+    } catch (err) {}
+  }
+
+  // ------------------------------- animation --------------------------------
+  var clock = new THREE.Clock();
+  var elapsed = 0;
+  var frameCount = 0;
+  var loadingHidden = false;
+  function animate() {
+    window.requestAnimationFrame(animate);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    elapsed += dt;
+    if (needsUpdate) {
+      needsUpdate = false;
+      updateAll();
+    }
+    if (!prefersReduced) {
+      earthMesh.rotation.y = elapsed * 0.012;
+      for (var i = 0; i < cloudEntries.length; i++) {
+        var ce = cloudEntries[i];
+        ce.group.position.x = ce.anchor.x + Math.sin(elapsed * 0.04 + ce.seed * 0.7) * 0.05;
+      }
+      var rainBase = view === 'eye' ? 0.34 : 0.70;
+      rainMatPoints.opacity = rainBase * (0.9 + 0.1 * Math.sin(elapsed * 2.1));
+    }
+    applyCamera();
+    renderer.render(scene, camera);
+    updateLabelPositions();
+    frameCount++;
+    if (!loadingHidden && frameCount >= 2) {
+      loadingHidden = true;
+      if (loading) loading.classList.add('hidden');
+    }
+  }
+
+  // --------------------------------- boot -----------------------------------
+  buildOrbitButtons();
+  updateProbe();
+  camera.aspect = Math.max(1, stage.clientWidth) / Math.max(1, stage.clientHeight);
+  updateAll();
+  resize();
+  window.requestAnimationFrame(animate);
+
+  // A small debug surface used only by automated checks; harmless in normal use.
+  window.__rainbowDebug = {
+    getParams: function () { return JSON.parse(JSON.stringify(PARAMS)); },
+    getCamera: function () {
+      return {
+        orbit: { theta: orbit.theta, phi: orbit.phi, zoom: orbit.zoom, target: orbit.target.toArray() },
+        eyeLook: { yaw: eyeLook.yaw, pitch: eyeLook.pitch, zoom: eyeLook.zoom }
+      };
+    },
+    getState: function () {
+      return state ? {
+        view: view, sunEl: state.sunEl, gammaDeg: state.gammaDeg, sigma: state.sigma,
+        totalGain: state.totalGain, cloudTrans: state.cloudTrans, dustTrans: state.dustTrans,
+        Dscene: state.Dscene, stats: JSON.parse(JSON.stringify(state.stats)),
+        status: JSON.parse(JSON.stringify(state.status)), wheelOpen: wheelOpen, wheelSelection: wheelSelection
+      } : null;
+    },
+    setParam: function (key, value) { commitParam(key, value); return PARAMS[key]; },
+    setView: setView, openWheel: openWheel, closeWheel: closeWheel, selectParam: selectWheelParam,
+    setOrbit: function (theta, phi, zoom, tx, ty, tz) {
+      orbit.theta = theta; orbit.phi = phi; orbit.zoom = zoom || 1;
+      if (typeof tx === 'number') orbit.target.set(tx, ty, tz);
+      applyCamera();
+    },
+    setEyeLook: function (yaw, pitch, zoom) {
+      eyeLook.yaw = yaw; eyeLook.pitch = pitch; eyeLook.zoom = zoom || 1;
+      applyCamera();
+    },
+    reset: resetIdealState
+  };
+};
+</script>
+</body>
+</html>
