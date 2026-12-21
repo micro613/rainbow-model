@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050c15">
-<meta name="description" content="霓与虹的折射模型：空气—水界面色散、最小偏向角、双虹固有亮度差、副虹优先衰减、亚历山大暗带、高空完整圆环与非雨后局部水雾彩虹的三维交互模型。">
+  <meta name="description" content="霓与虹的折射模型：空气—水界面色散、最小偏向角、双虹固有亮度差、副虹优先衰减、亚历山大暗带、有限三维雨幕连续裁剪与非雨后局部水雾彩虹的三维交互模型。">
 <title>霓与虹的折射模型 · 双虹亮度与亚历山大暗带</title>
 <style>
 /* =========================================================================
@@ -1758,22 +1758,29 @@ sup,sub{font-size:.72em;line-height:0}
             </div>
           </div>
           <div class="order-note">
-            <b>几何截断</b>：按太阳高度角，主虹约 <span id="geomOrderPrimary">42.4°</span> 先没入地平线，副虹约 <span id="geomOrderSecondary">53.4°</span> 后没入。
+            <b>几何截断</b>：无下方雨滴时，按太阳高度角，主虹约 <span id="geomOrderPrimary">42.4°</span> 先没入地平线，副虹约 <span id="geomOrderSecondary">53.4°</span> 后没入；高处仍须由有限雨幕体积决定地平线以下的部分。 
             <b>亮度衰减</b>：副虹更脆弱，常先被灰尘 / 小水滴 / 弱光淹没；两者不是同一机制。
           </div>
-          <div class="scope-note">彩色弧段与水滴只绘制在地球表面以上、观察者地平线以上的大气区域。宏观视角的彩色弧段与半透明线框均为局部放大的“几何示意，放大显示”；地平线下的几何延伸不绘制彩色实体，只保留在本面板的弧段统计中。</div>
+          <div class="scope-note">每个采样方向都检查地球表面/地平线遮挡、有限三维雨幕与云层范围、云层/地形遮挡。高处俯视时，斜向视线可穿过下方雨幕而看到地平线以下的弧段；没有雨滴、雨幕顶部/半径不足或地球遮挡的方向不渲染。宏观视角的彩色弧段与半透明线框均为局部放大的“几何示意，放大显示”。</div>
+          <div class="order-note" id="rainRangeNote">雨幕/云层：底 2.0 km · 顶 12.0 km · 厚 10.0 km；水平距离 1.00 km · 水平半径 207 km</div>
           <div class="mini-grid">
             <div class="readout">
-              <small>地平线俯角 γ</small>
+              <small>地平线俯角限制 γ</small>
               <strong id="gammaVal">0.00°</strong>
               <span>γ = arccos(R<sub>E</sub> / (R<sub>E</sub> + h))</span>
             </div>
             <div class="readout">
-              <small>弧段残留比例</small>
-              <strong id="arcFrac">主 100% · 副 100%</strong>
-              <span>遮挡后；亮度另见状态</span>
+              <small>整圆可见（主 / 副）</small>
+              <strong id="fullArcFrac">36% / 40%</strong>
+              <span>雨幕体积 / 地球 / 云层裁剪后</span>
+            </div>
+            <div class="readout">
+              <small>圆环最低点（主 / 副）</small>
+              <strong id="ringEmin">-62.4° / -73.4°</strong>
+              <span>e<sub>min</sub> = −h<sub>☉</sub> − α</span>
             </div>
           </div>
+          <div class="scope-note" id="ringCutReason">当前整圆裁剪：—</div>
         </article>
 
         <article class="card">
@@ -2217,7 +2224,7 @@ window.__bootRainbowApp = function () {
     {
       key: 'sunEl', name: '太阳高度角', short: '太阳高度', min: -5, max: 60, step: 0.5, def: 20,
       accent: '#ffd18a', fmt: function (v) { return v.toFixed(1) + '°'; },
-      hint: '太阳方位固定在观察者背后。太阳越高，反日轴越向下，虹弧被压向地平线；h⊙ 越过 42.4° 主虹消失，越过 53.4° 副虹消失；宏观视角只保留线上示意线框与面板几何统计。'
+      hint: '太阳方位固定在观察者背后。太阳越高，反日轴越向下，地面无遮挡的虹弧越短；h⊙ 越过 42.4° 主虹、53.4° 副虹时，地面视线不再看到上半弧。高处的下方雨幕仍可能被斜向视线照亮，由雨幕体积连续判定。'
     },
     {
       key: 'sunDiam', name: '太阳角直径', short: '太阳角径', min: 0, max: 1, step: 0.02, def: 0,
@@ -2242,22 +2249,27 @@ window.__bootRainbowApp = function () {
     {
       key: 'cloudThickness', name: '云层厚度', short: '云层厚度', min: 0, max: 1, step: 0.01, def: 0.1,
       accent: '#b8c7d9', fmt: function (v) { return v.toFixed(2); },
-      hint: '云层增厚会遮挡太阳、截断虹弧并降低有效日照；副虹会先变淡消失、主虹后消失，过厚时天空变灰。初始 0.10，不遮挡双虹。'
+      hint: '云层的光学/视觉厚度与遮挡强度。增厚会遮挡太阳、截断虹弧并降低有效日照；副虹先变淡，主虹后消失。它也略微扩大雨幕/云层水平半径。竖直厚度由「云底高度」与「雨幕顶部高度」共同决定。初始 0.10。'
     },
     {
-      key: 'cloudHeight', name: '云层高度', short: '云层高度', min: 0.5, max: 10, step: 0.1, def: 2,
+      key: 'cloudHeight', name: '云底高度', short: '云底高度', min: 0.5, max: 10, step: 0.1, def: 2,
       accent: '#9fc2e2', fmt: function (v) { return v.toFixed(1) + ' km'; },
-      hint: '升高云层会改变云在天空与宏观场景中的位置：云变高变远，逐渐离开人眼视野；观察者高于云层时，低云会落到地平线以下。低云还会减少有效水滴供给。'
+      hint: '云底高度 h_b（也是有限雨幕/雨滴柱的底部）。升高云底会把整层云雨整体抬高；雨幕/云顶高度由「雨幕顶部高度」单独设定，若顶部不高于云底则自动贴到云底上方。' 
+    },
+    {
+      key: 'rainTopHeight', name: '雨幕顶部高度', short: '雨幕顶高', min: 1, max: 45, step: 0.5, def: 12,
+      accent: '#9bd8ef', fmt: function (v) { return v.toFixed(1) + ' km'; },
+      hint: '有限雨幕/云层的顶部绝对高度 h_t；雨幕厚度 = h_t − h_b。观察到上方弧段需要雨幕顶部高于对应视线；顶部低于观察者时，上半圆会因“雨幕高度/范围不足”自然截断。提高它可以重新看到近乎完整的圆环，但初始值 12 km 保持合理云顶范围。'
     },
     {
       key: 'observerHeight', name: '观察者高度', short: '观察高度', min: 0, max: 30, step: 0.1, def: 0,
       accent: '#c4a7ff', fmt: function (v) { return (v === 0 ? '0' : v.toFixed(1)) + ' km'; },
-      hint: '升高观察者会增大当地地平线俯角 γ。超过约 6 km、位于云雨层之上且全局雨幕有水滴时，模型进入高空俯视模式：人眼视角可看到主虹与副虹的 360° 完整圆环；宏观视角保留线上示意线框与面板几何统计。'
+      hint: '连续改变观察高度 h 与地平线俯角 γ = arccos(R_E/(R_E+h))。不存在 6 km 完整圆环开关：主/副虹的每个方向都检查“地球遮挡 + 有限雨幕/云层体积 + 云层/地形”。只有视线上、下方向都实际穿过有水滴的体积时才会出现完整圆环；雨幕顶部或水平半径不足会自然截断，并在面板给出原因。把「雨幕顶部高度」提高到观察者之上，可以让更高处重新出现完整圆环。' 
     },
     {
       key: 'rainDistance', name: '人眼到雨幕距离 L', short: '雨幕距离', min: 0.05, max: 10, step: 0.05, def: 1,
       accent: '#5fd0ff', fmt: function (v) { return v < 1 ? Math.round(v * 1000) + ' m' : v.toFixed(2) + ' km'; },
-      hint: '观察者到全局雨幕的物理距离 L，决定虹的物理半径 R ≈ L tan α；全局雨幕的彩虹视角不变。宏观场景采用示意压缩，角度保持严格。初始 1 km。'
+      hint: '观察者到全局雨幕的水平距离 L，决定虹的物理半径 R ≈ L tan α；雨幕/云层的有限水平半径 = 5 + 200×L + 20×云层厚度 km，因此减小 L 会明显缩小雨幕的水平范围。角度保持严格，宏观场景采用示意压缩。初始 1 km。' 
     },
     {
       key: 'sunIntensity', name: '阳光强度', short: '阳光强度', min: 0.1, max: 2, step: 0.05, def: 1,
@@ -2273,7 +2285,7 @@ window.__bootRainbowApp = function () {
     {
       key: 'rainAmount', name: '全局降雨强度', short: '全局降雨', min: 0, max: 1, step: 0.01, def: 1,
       accent: '#8fcfff', fmt: function (v) { return Math.round(v * 100) + '%'; },
-      hint: '独立控制整幅全局雨幕与降雨。设为 0 时全局雨滴、全局半圆虹同时关闭；局部水雾仍可工作。初始 100%。'
+      hint: '独立控制整幅全局雨幕与降雨。设为 0 时全局雨滴、雨幕虹弧同时关闭；局部水雾仍可工作。初始 100%。' 
     },
     {
       key: 'dispersionScale', name: '色散倍率', short: '色散倍率', min: 0.2, max: 2, step: 0.05, def: 1,
@@ -2323,7 +2335,7 @@ window.__bootRainbowApp = function () {
   var WHEEL_CATEGORIES = [
     {
       id: 'sunObserver', label: '太阳与观察者', labelHtml: '太阳与<br>观察者', accent: '#ffd18a',
-      paramKeys: ['sunEl', 'sunDiam', 'observerHeight', 'sunIntensity', 'rainDistance'],
+      paramKeys: ['sunEl', 'sunDiam', 'observerHeight', 'sunIntensity', 'rainDistance', 'rainTopHeight'],
       summary: function (P) { return 'h☉ ' + P.sunEl.toFixed(1) + '°'; }
     },
     {
@@ -2392,7 +2404,17 @@ window.__bootRainbowApp = function () {
   var MIST_ELEV_DEG = 22;           // apparent elevation of the local mist source
   var MIST_MAX_HALF_ANGLE = 65;     // cap the angular cap for extreme R/L combinations
   var MIST_PARTICLE_COUNT = 760;
-  var HIGH_ALT_RING_KM = 6;         // observer above the weather layer -> full circle mode
+  // Finite rain/cloud slab used by the continuous visibility model.  The layer
+  // thickness and horizontal radius are deliberately finite: the lower part of
+  // a rainbow can only appear when the sightline actually crosses droplets
+  // before it reaches the ground/Earth.
+  var RAIN_RADIUS_BASE_KM = 5;
+  var RAIN_RADIUS_SLOPE_KM = 200;
+  var RAIN_RADIUS_THICK_KM = 20;
+  // Integrated droplet density (density * km) needed for a bow sample to be
+  // visible.  The soft interval keeps slider motion continuous.
+  var RAIN_PATH_LO = 0.30;
+  var RAIN_PATH_HI = 1.60;
   var prefersReduced = false;
   try { prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 
@@ -3046,7 +3068,10 @@ window.__bootRainbowApp = function () {
   }
   var terrainMesh = new THREE.Mesh(
     new THREE.BufferGeometry(),
-    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, depthWrite: true, depthTest: true })
+    new THREE.MeshBasicMaterial({
+      vertexColors: true, side: THREE.DoubleSide, depthWrite: true, depthTest: true,
+      transparent: true, opacity: 1
+    })
   );
   terrainMesh.frustumCulled = false;
   terrainMesh.renderOrder = 2;
@@ -3069,8 +3094,13 @@ window.__bootRainbowApp = function () {
     'uniform float uEarthClipRadius;',
     'varying vec4 vColor;',
     'void main(){',
-    '  if (uEarthClip > 0.5 && distance(gl_FragCoord.xy, uEarthClipCenter) < uEarthClipRadius) discard;',
-    '  vec3 c = clamp(vColor.rgb * vColor.a * uGain, 0.0, 2.2);',
+    '  float earthMask = 0.0;',
+    '  if (uEarthClip > 0.001) {',
+    '    float ed = distance(gl_FragCoord.xy, uEarthClipCenter);',
+    '    earthMask = 1.0 - smoothstep(uEarthClipRadius - 1.5, uEarthClipRadius + 1.5, ed);',
+    '    earthMask *= uEarthClip;',
+    '  }',
+    '  vec3 c = clamp(vColor.rgb * vColor.a * uGain, 0.0, 2.2) * (1.0 - earthMask);',
     '  gl_FragColor = vec4(c, 1.0);',
     '}'
   ].join('\n');
@@ -3271,16 +3301,27 @@ window.__bootRainbowApp = function () {
     hor = hor.map(function (v) { return v * lum; });
     var groundA = mixColor([0.035, 0.055, 0.062], [0.030, 0.070, 0.078], tDay);
     var groundB = [0.010, 0.022, 0.028];
+    // At altitude the sky darkens continuously toward a deep twilight blue
+    // while the finite cloud deck remains visible below.  This avoids the
+    // old hard "hide skyDome / show cloudSea" switch and its circular dark
+    // ground-cap silhouette in a wide downward view.
+    var highDark = clamp(d.altBlend * 0.9, 0, 0.9);
+    zen = mixColor(zen, [0.010, 0.018, 0.032], highDark);
+    mid = mixColor(mid, [0.020, 0.030, 0.048], highDark);
+    hor = mixColor(hor, [0.038, 0.054, 0.074], highDark);
+    groundA = mixColor(groundA, [0.026, 0.036, 0.050], highDark);
+    groundB = mixColor(groundB, [0.012, 0.020, 0.028], highDark);
     skyUniforms.uZenith.value.setRGB(zen[0], zen[1], zen[2]);
     skyUniforms.uMid.value.setRGB(mid[0], mid[1], mid[2]);
     skyUniforms.uHorizon.value.setRGB(hor[0], hor[1], hor[2]);
     skyUniforms.uGroundA.value.setRGB(groundA[0], groundA[1], groundA[2]);
     skyUniforms.uGroundB.value.setRGB(groundB[0], groundB[1], groundB[2]);
     skyUniforms.uGlowColor.value.setRGB(glow[0], glow[1], glow[2]);
-    skyUniforms.uGlow.value = (0.42 + 0.16 * clamp(P.sunIntensity, 0.3, 1.5)) * (1 - 0.55 * haze);
-    // In high-altitude full-circle mode the local horizon drops far below the
-    // view; a procedural cloud deck underneath supplies the visual backdrop.
-    skyUniforms.uHorizonDip.value = d.fullRing ? 75 : d.gammaDeg;
+    skyUniforms.uGlow.value = (0.42 + 0.16 * clamp(P.sunIntensity, 0.3, 1.5)) * (1 - 0.55 * haze) *
+      (1 - 0.88 * d.altBlend);
+    // The apparent horizon is always the continuous geometric dip gamma; there
+    // is no separate "full-circle mode" horizon.
+    skyUniforms.uHorizonDip.value = d.gammaDeg;
     skyUniforms.uHaze.value = haze;
     skyUniforms.uAntiDir.value.copy(d.aDir);
     skyUniforms.uSkyGlow.value = (0.18 + 0.5 * smoothstep(0.05, 0.7, P.humidity)) * (1 - 0.4 * haze);
@@ -3305,8 +3346,21 @@ window.__bootRainbowApp = function () {
       : 1.8 + Math.max(0, P.observerHeight - 10) * 0.05;
     var apex = new THREE.Vector3(0, altScene + EYE_HEIGHT, 0);
     var cloudY = CLOUD_Y_BASE + CLOUD_Y_SCALE * P.cloudHeight;
-    var fullRing = P.observerHeight >= HIGH_ALT_RING_KM && P.observerHeight >= P.cloudHeight + 2 &&
-      P.rainAmount > 0.001 && P.humidity > 0.001;
+    // Finite rain/cloud volume.  Elevation is measured above the local ground
+    // (km); the horizontal centre sits at the anti-solar azimuth at distance L.
+    // Thickness/radius are mapped from the existing cloud/rain controls so the
+    // two-level parameter wheel remains unchanged.
+    var rainBaseKm = clamp(P.cloudHeight, 0.05, 12);
+    var rainTopKm = Math.max(rainBaseKm + 0.2, P.rainTopHeight);
+    var rainThickKm = rainTopKm - rainBaseKm;
+    var rainRadiusKm = RAIN_RADIUS_BASE_KM + RAIN_RADIUS_SLOPE_KM * P.rainDistance +
+      RAIN_RADIUS_THICK_KM * clamp(P.cloudThickness, 0, 1);
+    var rainCenterKm = P.rainDistance;
+    var rainPresence = P.rainAmount > 0.001 && P.humidity > 0.001 ? 1 : 0;
+    // Continuous opening of the high-altitude framing.  This is deliberately
+    // an exponential approach (not a 6 km switch) and only changes the camera
+    // aim/field of view; the bows themselves are clipped by the rain slab.
+    var altBlend = 1 - Math.exp(-Math.pow(Math.max(0, P.observerHeight) / 1.8, 2));
 
     // Broadening budget for the global rain curtain.
     var sigmaDiff = 0.42 * Math.pow(120 / Math.max(10, P.dropRadius), 0.82);
@@ -3319,7 +3373,9 @@ window.__bootRainbowApp = function () {
 
     // Cloud and dust parameter mappings (documented in the wheel hints).
     var cloudScale = 0.62 + 1.35 * P.cloudThickness;
-    var cloudOcclusion = clamp(0.30 + 0.62 * P.cloudThickness, 0, 0.94);
+    // The initial thin cloud (0.10) is documented as not truncating the bows;
+    // ring occlusion ramps in only as the cloud actually thickens.
+    var cloudOcclusion = clamp(0.82 * smoothstep(0.10, 0.95, P.cloudThickness), 0, 0.94);
     var cloudBlock = smoothstep(0.28, 0.95, P.cloudThickness);
     var cloudTrans = Math.exp(-3.6 * cloudBlock);
     var dustTrans = Math.exp(-3.0 * P.dust);
@@ -3395,7 +3451,11 @@ window.__bootRainbowApp = function () {
     var d = {
       params: P, sunEl: h, sDir: sDir, aDir: aDir, bDir: bDir, e2: e2,
       gammaDeg: gammaDeg, altScene: altScene, apex: apex, cloudY: cloudY,
-      fullRing: fullRing, rainActive: P.rainAmount > 0.001 && P.humidity > 0.001, rainScale: rainScale,
+      rainActive: P.rainAmount > 0.001 && P.humidity > 0.001, rainScale: rainScale,
+      rainBaseKm: rainBaseKm, rainThickKm: rainThickKm, rainTopKm: rainTopKm,
+      rainRadiusKm: rainRadiusKm, rainCenterKm: P.rainDistance, rainPresence: rainPresence,
+      altBlend: altBlend,
+      eminPrimary: -h - BOW_DATA[1].maxRho, eminSecondary: -h - BOW_DATA[2].maxRho,
       sigmaDiff: sigmaDiff, sigmaSun: sigmaSun, sigma: sigma, whiteMix: whiteMix,
       smallDropStress: smallDropStress, localSmallDropStress: localSmallDropStress,
       cloudScale: cloudScale, cloudOcclusion: cloudOcclusion, cloudBlock: cloudBlock,
@@ -3455,16 +3515,11 @@ window.__bootRainbowApp = function () {
     d.cloudOccluders = cloudOccluders;
 
     d.horizonMask = function (elevDeg, azRad) {
-      // High-altitude full-circle mode: the observer is above the weather
-      // layer, so the local horizon / terrain no longer clips the vertical
-      // circle. The cloud deck is supplied by the dedicated high-altitude plane.
-      if (d.fullRing) return 1;
       // Visible above the local horizon (dip gamma) minus the terrain profile.
       var margin = elevDeg + gammaDeg - terrainBumpDeg(azRad);
       return smoothstep(-0.16, 0.22, margin);
     };
     d.cloudMask = function (dir) {
-      if (d.fullRing) return 1;
       var m = 1;
       for (var i = 0; i < cloudOccluders.length; i++) {
         var c = cloudOccluders[i];
@@ -3483,8 +3538,96 @@ window.__bootRainbowApp = function () {
       var ang = Math.acos(cosD);
       return 1 - smoothstep(0.82 * mistHalfRad, mistHalfRad, ang);
     };
-    d.openAt = function (dir, elevDeg, azRad) {
+
+    // ---------------------------------------------------------------- rain slab
+    // Continuous optical-depth probe through the finite rain/cloud layer.  t is
+    // in km along the sightline, starting at the observer.  The Earth sphere is
+    // tangent to the local ground plane; the observer sits h km above it.
+    var rainScratch = { value: 0, path: 0, earthBlocked: false, entered: false };
+    d._rainScratch = rainScratch;
+    d.rainTrace = function (dir, out) {
+      out = out || rainScratch;
+      out.value = 0;
+      out.path = 0;
+      out.earthBlocked = false;
+      out.entered = false;
+      if (!rainPresence) return out;
+      var obsH = Math.max(0, P.observerHeight);
+      var dx = dir.x, dy = dir.y, dz = dir.z;
+      var base = rainBaseKm, top = rainTopKm, radius = rainRadiusKm, cz = rainCenterKm;
+      var raw0, raw1;
+      if (Math.abs(dy) < 1e-8) {
+        if (obsH < base || obsH > top) return out;
+        raw0 = 0; raw1 = 1e9;
+      } else {
+        var za = (base - obsH) / dy;
+        var zb = (top - obsH) / dy;
+        raw0 = Math.min(za, zb);
+        raw1 = Math.max(za, zb);
+      }
+      // Finite horizontal radius: |(t dx, t dz) - (0, cz)| <= radius.
+      var A = dx * dx + dz * dz;
+      var B = -2 * cz * dz;
+      var C = cz * cz - radius * radius;
+      var c0, c1;
+      if (A < 1e-12) {
+        if (C > 0) return out;
+        c0 = -1e9; c1 = 1e9;
+      } else {
+        var discC = B * B - 4 * A * C;
+        if (discC <= 0) return out;
+        var sqC = Math.sqrt(discC);
+        c0 = (-B - sqC) / (2 * A);
+        c1 = (-B + sqC) / (2 * A);
+      }
+      // Earth intersection from the observer above the local tangent plane.
+      var Be = 2 * (obsH + RE_KM) * dy;
+      var Ce = obsH * obsH + 2 * obsH * RE_KM;
+      var discE = Be * Be - 4 * Ce;
+      var tEarth = Infinity;
+      if (discE >= 0) {
+        var tE = (-Be - Math.sqrt(discE)) / 2;
+        if (tE > 0) tEarth = tE;
+      }
+      var t0 = Math.max(0, raw0, c0);
+      var t1 = Math.min(raw1, c1, tEarth);
+      if (t1 <= t0 + 1e-6) {
+        out.earthBlocked = isFinite(tEarth) &&
+          (tEarth <= Math.max(0, raw0, c0) + 1e-6 || Math.min(raw1, c1) <= 0);
+        return out;
+      }
+      out.entered = true;
+      var n = 12, sum = 0;
+      var edgeKm = Math.min(1.5, Math.max(0.05, (top - base) * 0.25));
+      for (var j = 0; j < n; j++) {
+        var t = t0 + (j + 0.5) * (t1 - t0) / n;
+        var yy = obsH + dy * t;
+        var xx = dx * t, zz = dz * t;
+        var sz = smoothstep(base, base + edgeKm, yy) *
+          (1 - smoothstep(top - edgeKm, top, yy));
+        var rr = Math.sqrt(xx * xx + (zz - cz) * (zz - cz));
+        var sr = 1 - smoothstep(0.82, 1, rr / radius);
+        sum += sz * sr * ((t1 - t0) / n);
+      }
+      out.path = sum;
+      out.value = clamp(smoothstep(RAIN_PATH_LO, RAIN_PATH_HI, sum) * rainPresence, 0, 1);
+      return out;
+    };
+
+    d.openSkyAt = function (dir, elevDeg, azRad) {
       return d.horizonMask(elevDeg, azRad) * d.cloudMask(dir);
+    };
+    d.openAt = function (dir, elevDeg, azRad) {
+      var tr = d.rainTrace(dir, rainScratch);
+      if (tr.value <= 1e-6) return 0;
+      var hm = d.horizonMask(elevDeg, azRad);
+      // Rain drops may be visible below the astronomical horizon when they are
+      // in front of the local ground/Earth.  The Earth-blocking test lives in
+      // rainTrace; below the horizon we relax the sky-only terrain gate.
+      var margin = elevDeg + gammaDeg - terrainBumpDeg(azRad);
+      var low = 1 - smoothstep(-0.22, 0.08, margin);
+      var gate = Math.max(hm, low);
+      return tr.value * d.cloudMask(dir) * gate;
     };
 
     d.stats = computeArcStats(d);
@@ -3522,9 +3665,10 @@ window.__bootRainbowApp = function () {
     return d;
   }
 
-  // Fraction of each global rain bow that remains visible above the
-  // horizon/terrain after cloud masking. The local mist is rendered as a
-  // separate, additive contribution and does not mask the global rain curtain.
+  // Continuous visibility of each global bow.  The denominator is always the
+  // entire 360° cone; fH is the old "above horizon" fraction and is kept for
+  // diagnostics, while fFull/fAll now includes ray-Earth blocking and the
+  // finite rain slab.  The local mist is an independent droplet source.
   function computeArcStats(d) {
     var out = {};
     [1, 2].forEach(function (k) {
@@ -3532,14 +3676,15 @@ window.__bootRainbowApp = function () {
       var lo = BOW_DATA[k].minRho - 3 * sigma;
       var hi = BOW_DATA[k].maxRho + 3 * sigma;
       var profile = d.profileFns[k];
-      var nr = 12, na = 120;
+      var nr = 12, na = 240;
       var peaks = new Float32Array(nr + 1);
       for (var ir = 0; ir <= nr; ir++) {
         var pr = profile(lerp(lo, hi, ir / nr));
         peaks[ir] = pr ? pr.peak : 0;
       }
       var dir = new THREE.Vector3();
-      var wTotal = 0, wH = 0, wHC = 0;
+      var wTotal = 0, wH = 0, wHC = 0, wVis = 0;
+      var wHorizon = 0, wRainAbove = 0, wRainBelow = 0, wCloud = 0;
       for (var iz = 0; iz < na; iz++) {
         var phi = -PI + TAU * iz / na;
         for (var jr = 0; jr <= nr; jr++) {
@@ -3550,15 +3695,39 @@ window.__bootRainbowApp = function () {
           var az = Math.atan2(dir.x, dir.z);
           var hm = d.horizonMask(elev, az);
           var cm = d.cloudMask(dir);
+          var tr = d.rainTrace(dir, d._rainScratch);
+          var vis = d.openAt(dir, elev, az);
           wTotal += peak;
           wH += peak * hm;
           wHC += peak * hm * cm;
+          wVis += peak * vis;
+          if (vis < 0.995) {
+            var miss = peak * (1 - vis);
+            if (hm > 0.4) {
+              // Above the apparent horizon, missing light is either rain
+              // range/height or cloud/terrain obstruction.
+              if (cm < 0.98) wCloud += miss;
+              else if (tr.value < 0.02) wRainAbove += miss;
+              else wRainAbove += miss;
+            } else {
+              // Below the apparent horizon, Earth's limb is the natural block;
+              // rays that do reach droplets are included in wVis instead.
+              if (cm < 0.98) wCloud += miss;
+              else wHorizon += miss;
+            }
+          }
         }
       }
+      var fFull = wTotal > 0 ? wVis / wTotal : 0;
       out[k] = {
         fH: wTotal > 0 ? wH / wTotal : 0,
         fHC: wTotal > 0 ? wHC / wTotal : 0,
-        fAll: wTotal > 0 ? wHC / wTotal : 0
+        fAll: fFull,
+        fFull: fFull,
+        rainAbove: wTotal > 0 ? wRainAbove / wTotal : 0,
+        rainBelow: wTotal > 0 ? wRainBelow / wTotal : 0,
+        cloudBlocked: wTotal > 0 ? wCloud / wTotal : 0,
+        horizonBlocked: wTotal > 0 ? wHorizon / wTotal : 0
       };
     });
     return out;
@@ -3567,23 +3736,47 @@ window.__bootRainbowApp = function () {
   function makeBowStatus(k, d, stat) {
     var P = d.params;
     var thr = BOW_DATA[k].maxRho;
-    // The natural above-horizon part of a 360° cone is only a fraction of the
-    // full ring (e.g. 36% for the primary bow at h=20°). "Visibility" in the
-    // UI is measured against that geometrically available arc, while the
-    // horizon truncation itself is reported separately by proximity to the
-    // h⊙ threshold. This keeps the ideal state at 100% while still making the
-    // shortening and final disappearance explicit.
+    // `f`/`pct` keep the familiar fraction of the above-horizon arc; the new
+    // `fullPct` is the fraction of the whole 360° ring that is really lit by
+    // droplets along the sightline.  A complete ring is now an emergent
+    // property of rain geometry, not an altitude threshold.
     var available = Math.max(stat.fH, 1e-9);
     var f = clamp(stat.fAll / available, 0, 1);
     var pct = clamp(Math.round(f * 100), 0, 100);
+    var fullPct = clamp(Math.round(clamp(stat.fFull, 0, 1) * 100), 0, 100);
     var gain = d.totalGain * BOW_GAIN[k] * (k === 2 ? d.secondaryGlobalFactor : 1);
+    var missingRain = stat.rainAbove + stat.rainBelow;
+    var missingCloud = stat.cloudBlocked;
+    var missingHorizon = stat.horizonBlocked;
+    if (!d.rainActive) {
+      return {
+        code: 'dark', tag: '亮度隐没', cls: 'off',
+        reason: P.rainAmount <= 0.001
+          ? '亮度衰减消失（非几何截断）：全局降雨为 0，雨幕中没有水滴'
+          : '亮度衰减消失（非几何截断）：湿度为 0，雨幕中没有水滴',
+        pct: 0, f: 0, fullPct: 0
+      };
+    }
+    var blockers = [];
+    // Report the dominant missing-light causes relative to the total deficit;
+    // a fixed absolute threshold would hide the last few percent of a nearly
+    // complete ring while over-reporting tiny near-horizon residue at ground.
+    var missingTotal = Math.max(0, 1 - stat.fFull);
+    var blockerFloor = Math.max(0.003, missingTotal * 0.15);
+    if (missingRain > blockerFloor) blockers.push('雨幕高度/范围不足');
+    if (missingCloud > blockerFloor) blockers.push('云层/地形遮挡');
+    if (missingHorizon > blockerFloor && stat.fFull < 0.995) blockers.push('地平线遮挡');
+    var blockText = blockers.length ? blockers.join(' · ') : '';
     var code, tag, cls, reason;
-    if (P.sunEl >= thr) {
-      code = 'gone'; tag = '已消失'; cls = 'off';
-      reason = '几何截断：h⊙ ' + P.sunEl.toFixed(1) + '° ≥ ' + thr.toFixed(1) + '°，整条虹弧已没入地平线';
-    } else if (f <= 0.012) {
-      code = 'blocked'; tag = '被遮挡'; cls = 'off';
-      reason = '几何遮挡：地平线、云层或地形遮住了全部弧段';
+    if (stat.fFull <= 0.012) {
+      if (P.sunEl >= thr && missingRain <= 0.012 && missingCloud <= 0.012) {
+        code = 'gone'; tag = '已消失'; cls = 'off';
+        reason = '几何截断：h⊙ ' + P.sunEl.toFixed(1) + '° ≥ ' + thr.toFixed(1) +
+          '°，本高度的视线没有穿过有水滴的雨幕';
+      } else {
+        code = 'blocked'; tag = '被遮挡'; cls = 'off';
+        reason = (blockText || '几何遮挡') + ' · 整圆可见 0%';
+      }
     } else if (gain < INVISIBLE_GAIN) {
       code = 'dark'; tag = '亮度隐没'; cls = 'off';
       if (P.rainAmount <= 0.001) {
@@ -3604,26 +3797,24 @@ window.__bootRainbowApp = function () {
           reason = '亮度衰减消失（非几何截断）：' + causeText + '使亮度降至可见阈值以下';
         }
       }
-    } else if (d.fullRing) {
-      code = 'visible'; tag = '高空完整圆环'; cls = 'ok';
-      reason = '观察者高于云雨层，360° 圆环完整可见';
+    } else if (stat.fFull >= 0.995) {
+      code = 'visible'; tag = '完整圆环'; cls = 'ok';
+      reason = '雨幕体积覆盖整个视锥 · 整圆可见 100%';
     } else {
-      var cutC = Math.max(0, 1 - stat.fHC / available);
-      var bits = [];
-      if (cutC > 0.035) bits.push('云层遮挡');
-      if (f < 0.94) {
+      var avoidable = missingRain > 0.06 || missingCloud > 0.055;
+      if (f < 0.90 || avoidable) {
         code = 'partial'; tag = f < 0.55 ? '严重截断' : '被截断'; cls = 'part';
-        reason = (bits.length ? bits.join(' · ') : '弧段不完整') + ' · 可见 ' + pct + '%';
-      } else if (P.sunEl > thr - 5.0) {
+        reason = (blockText || '弧段不完整') + ' · 整圆可见 ' + fullPct + '%';
+      } else if (P.sunEl > thr - 5.0 && missingHorizon > 0.24) {
         code = 'partial'; tag = '贴近地平线'; cls = 'part';
-        reason = '太阳高度接近 ' + thr.toFixed(1) + '° 阈值 · 虹弧缩短并贴近地平线 · 可见 ' + pct + '%';
+        reason = '太阳高度接近 ' + thr.toFixed(1) + '° 阈值 · 地平线剪短弧段 · 整圆可见 ' + fullPct + '%';
       } else {
         code = 'visible'; tag = '可观测'; cls = 'ok';
-        reason = '弧段完整 · 可见 ' + pct + '%';
+        reason = (blockText ? blockText + ' · ' : '') + '整圆可见 ' + fullPct + '%';
       }
     }
     if (code === 'gone') { pct = 0; f = 0; }
-    return { code: code, tag: tag, cls: cls, reason: reason, pct: pct, f: f };
+    return { code: code, tag: tag, cls: cls, reason: reason, pct: pct, f: f, fullPct: fullPct };
   }
 
   // Sample each local-mist cone patch: its angular cap around the mist centre
@@ -3801,12 +3992,10 @@ window.__bootRainbowApp = function () {
         if (useOpen) {
           var elev = Math.asin(clamp(dir.y, -1, 1)) * RAD;
           var az = Math.atan2(dir.x, dir.z);
-          open = d.openAt(dir, elev, az);
-          if (placement !== 'eye') {
-            // Stricter horizon roll-off in the macro/teaching view so no
-            // chromatic vertex is left hanging below the observer horizon.
-            open *= smoothstep(0.12, 0.28, d.horizonMask(elev, az));
-          }
+          // Local-mist highlights use their own droplet source and must not be
+          // gated by the global rain layer.  Global bows use the finite rain
+          // slab + Earth horizon visibility.
+          open = (opts && opts.skipRain) ? d.openSkyAt(dir, elev, az) : d.openAt(dir, elev, az);
         }
         if (opts && opts.mask) open *= opts.mask(dir);
         if (placement !== 'eye' && opts && opts.earthClip) {
@@ -4077,13 +4266,12 @@ window.__bootRainbowApp = function () {
     if (view === 'eye') {
       for (k = 1; k <= 2; k++) {
         b = bowMeshes[k];
-        assignGeometry(b.eye, buildBandGeometry(d, k, 'eye', true, d.bowSigma[k], d.bowWhiteMix[k], { az: 144, rad: 14 }));
-        // Above the h⊙ threshold the bow is declared gone: zero the additive
-        // gain so tiny profile wings cannot leave a residual bright sliver.
+        assignGeometry(b.eye, buildBandGeometry(d, k, 'eye', true, d.bowSigma[k], d.bowWhiteMix[k], { az: 192, rad: 14 }));
+        // No hard sun-elevation switch for the global bows: at altitude the
+        // below-horizon half of the cone can still be lit through rain.
+        b.eyeMat.uniforms.uGain.value =
+          BOW_EYE_EXPOSURE * d.totalGain * BOW_GAIN[k] * (k === 2 ? d.secondaryGlobalFactor : 1);
         var sunOn = d.sunEl < BOW_DATA[k].maxRho;
-        b.eyeMat.uniforms.uGain.value = sunOn
-          ? BOW_EYE_EXPOSURE * d.totalGain * BOW_GAIN[k] * (k === 2 ? d.secondaryGlobalFactor : 1)
-          : 0;
         var localPhysicalGain = d.localMistGain * BOW_GAIN[k] *
           (k === 2 ? d.secondaryLocalFactor : 1);
         var localGain = localPhysicalGain * LOCAL_ARC_GAIN;
@@ -4092,7 +4280,7 @@ window.__bootRainbowApp = function () {
         b.localEye.visible = localVisible;
         if (localVisible) {
           assignGeometry(b.localEye, buildBandGeometry(d, k, 'eye', true, d.bowLocalSigma[k], d.bowLocalWhiteMix[k], { az: 128, rad: 11 }, {
-            mask: d.localMistMask
+            mask: d.localMistMask, skipRain: true
           }));
           b.localEyeMat.uniforms.uGain.value = localGain;
         }
@@ -4110,12 +4298,11 @@ window.__bootRainbowApp = function () {
         assignGeometry(b.geoWire, buildConeWireGeometry(d, k));
         // "observable" geometry: above horizon/terrain, outside the globe and
         // outside cloud/mist occlusion. Its alpha is the same mask as eye view.
-        assignGeometry(b.ringBright, buildBandGeometry(d, k, 'ring', true, d.bowSigma[k], d.bowWhiteMix[k], { az: 128, rad: 12 }, {
+        assignGeometry(b.ringBright, buildBandGeometry(d, k, 'ring', true, d.bowSigma[k], d.bowWhiteMix[k], { az: 160, rad: 12 }, {
           earthClip: true, distance: d.D_arc
         }));
-        var angularOn = d.sunEl < BOW_DATA[k].maxRho;
         var secondaryFactor = k === 2 ? d.secondaryGlobalFactor : 1;
-        b.ringBrightMat.uniforms.uGain.value = angularOn ? d.totalGain * BOW_GAIN[k] * secondaryFactor * 0.86 : 0;
+        b.ringBrightMat.uniforms.uGain.value = d.totalGain * BOW_GAIN[k] * secondaryFactor * 0.86;
         // Local-mist highlight: spectral patch + a mint outline. This is a
         // geometric intersection highlight, so it stays visible even when the
         // global rain curtain is off. It is still clipped to above-horizon sky.
@@ -4124,7 +4311,7 @@ window.__bootRainbowApp = function () {
         b.localOutline.visible = localHighlight;
         if (localHighlight) {
           assignGeometry(b.localRing, buildBandGeometry(d, k, 'ring', true, d.bowLocalSigma[k], d.bowLocalWhiteMix[k], { az: 112, rad: 11 }, {
-            distance: d.mistSceneDist, mask: d.localMistMask, earthClip: true
+            distance: d.mistSceneDist, mask: d.localMistMask, earthClip: true, skipRain: true
           }));
           assignGeometry(b.localOutline, buildLocalOutlineGeometry(d, k, { az: 128 }));
           var highlightGain = Math.max(0.28, Math.min(1.15, d.localMistGain * 1.15));
@@ -4288,17 +4475,17 @@ window.__bootRainbowApp = function () {
 
   function updateHighAltitude(d) {
     var P = d.params;
-    terrainMesh.visible = !d.fullRing;
-    // The eye sky dome's below-horizon dark cap creates an unwanted silhouette
-    // in the very wide high-altitude view; the cloud deck + transparent canvas
-    // give a cleaner above-the-weather-layer backdrop.
-    skyDome.visible = !d.fullRing;
-    cloudSea.visible = d.fullRing;
-    if (d.fullRing) {
-      var wet = (P.rainAmount > 0.02 && P.humidity > 0.02) || P.localMist;
-      cloudSea.visible = P.cloudThickness > 0.02 || wet;
-      cloudSea.material.opacity = clamp(0.28 + 0.30 * P.cloudThickness + 0.20 * P.rainAmount * P.humidity, 0.2, 0.82);
-    }
+    // The near-ground silhouette sinks into the deck as the observer rises.
+    // Opacity (not a visibility switch) keeps this continuous.
+    terrainMesh.material.opacity = clamp(1 - smoothstep(0.08, 0.88, d.altBlend), 0, 1);
+    terrainMesh.visible = terrainMesh.material.opacity > 0.008;
+    // Background deck fades in continuously; there is no binary high-altitude
+    // mode.  The sky dome/terrain remain the same scene rather than switching.
+    var wet = (P.rainAmount > 0.02 && P.humidity > 0.02) || P.localMist;
+    var hasDeck = P.cloudThickness > 0.02 || wet;
+    var deck = hasDeck ? d.altBlend : 0;
+    cloudSea.visible = deck > 0.004;
+    cloudSea.material.opacity = clamp(deck * (0.28 + 0.30 * P.cloudThickness + 0.20 * P.rainAmount * P.humidity), 0, 0.82);
   }
 
   // --------------------------- cloud visual update -------------------------
@@ -4433,7 +4620,7 @@ window.__bootRainbowApp = function () {
   function updateLabels(d) {
     function suffix(st) {
       if (st.code === 'gone' || st.code === 'blocked' || st.code === 'dark') return '不可观测';
-      return '可见 ' + st.pct + '%';
+      return '整圆 ' + st.fullPct + '%';
     }
     function localShort(k) {
       var lt = d.localStatus[k];
@@ -4502,19 +4689,17 @@ window.__bootRainbowApp = function () {
     if (view === 'eye') {
       camera.position.copy(state.apex);
       var yaw = eyeLook.yaw * DEG;
-      var pitch, fovBase;
-      if (state.fullRing) {
-        // High-altitude view: centre on the anti-solar point and widen the
-        // field enough to contain the secondary full circle in either aspect.
-        var targetHalf = (BOW_DATA[2].maxRho + 6) * DEG;
-        var fitTan = Math.tan(targetHalf) / Math.max(0.3, Math.min(1, aspect));
-        var fitFov = 2 * Math.atan(fitTan) * RAD;
-        fovBase = Math.max(eyeFovFor(aspect), fitFov);
-        pitch = clamp((-state.sunEl + (eyeLook.pitch - 14)) * DEG, -82 * DEG, 78 * DEG);
-      } else {
-        pitch = eyeLook.pitch * DEG;
-        fovBase = eyeFovFor(aspect);
-      }
+      var blend = clamp(state.altBlend || 0, 0, 1);
+      // Continuous high-altitude framing: centre on the anti-solar point and
+      // widen the field smoothly toward the secondary ring.  No discrete 6 km
+      // branch; the bows themselves are governed by the rain-volume mask.
+      var targetHalf = (BOW_DATA[2].maxRho + 6) * DEG;
+      var fitTan = Math.tan(targetHalf) / Math.max(0.3, Math.min(1, aspect));
+      var fitFov = Math.max(eyeFovFor(aspect), 2 * Math.atan(fitTan) * RAD);
+      var normalPitch = eyeLook.pitch * DEG;
+      var highPitch = clamp((-state.sunEl + (eyeLook.pitch - 14)) * DEG, -82 * DEG, 78 * DEG);
+      var pitch = clamp(lerp(normalPitch, highPitch, blend), -82 * DEG, 78 * DEG);
+      var fovBase = lerp(eyeFovFor(aspect), fitFov, blend);
       var cp = Math.cos(pitch);
       camera.lookAt(
         state.apex.x + Math.sin(yaw) * cp,
@@ -4596,14 +4781,22 @@ window.__bootRainbowApp = function () {
   }
 
   // ----------------------------- view switching -----------------------------
-  // Screen-space Earth mask for the macro teaching view. It removes coloured
-  // rainbow fragments that would visually lie over the globe (even if they are
-  // geometrically in front of it), keeping the "above the Earth / horizon"
-  // story unambiguous. The dark band, neutral wireframe and dashed axis stay.
+  // Screen-space Earth mask for the macro teaching view. At ground level it
+  // removes coloured rainbow fragments that would visually lie over the globe.
+  // When the observer enters the finite rain slab, it fades continuously so
+  // the macro colours follow the same rain-clipped cone as the eye view.
   var earthClipCenter = new THREE.Vector2(0, 0);
   var earthClipWorld = new THREE.Vector3(0, EARTH_CENTER_Y, 0);
   function updateMacroEarthClip() {
     var macro = view === 'macro';
+    var clipStrength = 0;
+    if (macro && state) {
+      // At ground the globe-silhouette mask keeps the teaching view clean.
+      // Once the observer is inside/above the finite rain slab, below-horizon
+      // rays can legitimately meet droplets; fade the extra screen mask so
+      // the macro colours show the same rain-clipped cone as the eye view.
+      clipStrength = 1 - smoothstep(state.rainBaseKm, state.rainBaseKm + 1.5, state.params.observerHeight);
+    }
     var W = renderer.domElement ? renderer.domElement.width : 0;
     var H = renderer.domElement ? renderer.domElement.height : 0;
     var radius = 0, cx = 0, cy = 0;
@@ -4624,7 +4817,7 @@ window.__bootRainbowApp = function () {
       var b = bowMeshes[k];
       [b.ringBrightMat, b.localRingMat].forEach(function (mat) {
         if (!mat || !mat.uniforms || !mat.uniforms.uEarthClip) return;
-        mat.uniforms.uEarthClip.value = macro ? 1 : 0;
+        mat.uniforms.uEarthClip.value = clipStrength;
         mat.uniforms.uEarthClipCenter.value.copy(earthClipCenter);
         mat.uniforms.uEarthClipRadius.value = radius;
       });
@@ -4681,9 +4874,9 @@ window.__bootRainbowApp = function () {
     var r = st.reason;
     if (view === 'macro') {
       if (st.code === 'gone' || st.code === 'blocked' || st.code === 'dark') {
-        r += '；宏观场景不绘制地平线下方的彩色延伸，几何数值见本面板';
+        r += '；宏观彩色弧段使用同一雨幕/地球裁剪，线框为放大示意，数值见本面板';
       } else if (st.code === 'partial') {
-        r += '；宏观彩色弧段只显示地平线以上部分';
+        r += '；宏观彩色弧段只显示雨幕与地球均允许的方向';
       }
     }
     return r;
@@ -4714,25 +4907,25 @@ window.__bootRainbowApp = function () {
       modeTitle = isEye ? '人眼视角 · 非雨后局部水雾' : '宏观视角 · 非雨后局部水雾';
       modeSub = isEye
         ? '全局无雨；只有局部水雾源中的水滴产生虹弧，视线落入虹锥才出现短弧'
-        : '全局无雨；仅水雾与主虹 / 副虹锥在地平线上的相交区着色，线框为几何示意（放大显示）';
+        : '全局无雨；仅水雾与主虹 / 副虹锥在水雾覆盖区的相交区着色，线框为几何示意（放大显示）';
       panelMode = '当前：非雨后局部水雾 · ' + (isEye ? '仅显示局部短弧' : '宏观线上相交高亮与示意线框');
     } else if (localOn) {
       modeTitle = isEye ? '人眼视角 · 全局雨幕 + 局部水雾' : '宏观视角 · 全局雨幕 + 局部水雾';
       modeSub = isEye
-        ? '全局半圆虹与局部短弧叠加显示；两套水滴源彼此独立'
-        : '彩色弧段只显示在地平线以上；全局雨幕可观测弧与局部水雾相交高亮叠加，线框为示意';
+        ? '全局雨幕虹与局部短弧叠加显示；两套水滴源彼此独立'
+        : '彩色弧段由有限雨幕体积/地球/云层裁剪；全局可观测弧与局部水雾相交高亮叠加，线框为示意';
       panelMode = '当前：全局雨幕 + 局部水雾 · 两套水滴源叠加';
     } else {
-      modeTitle = isEye ? '人眼视角 · 可观测霓虹' : '宏观视角 · 地平线上可观测弧段';
+      modeTitle = isEye ? '人眼视角 · 可观测霓虹' : '宏观视角 · 雨幕裁剪后的可观测弧段';
       modeSub = isEye
-        ? '仅显示视锥内、地平线 / 地形 / 云层未遮挡的弧段；太阳位于观察者背后'
-        : '仅显示地平线 / 地形 / 云层未遮挡的彩色弧段；半透明线框为几何示意，放大显示';
+        ? '逐方向检查地球地平线、云层 / 地形与有限三维雨幕；上方雨幕不足会自然截断'
+        : '仅显示有限雨幕体积 / 地球 / 云层 / 地形未遮挡的彩色弧段；线框为几何示意，放大显示';
       panelMode = isEye ? '当前：人眼视角 · 仅显示可观测霓虹弧段'
-        : '当前：宏观视角 · 仅显示地平线上可观测弧段（线框为示意放大）';
+        : '当前：宏观视角 · 仅显示雨幕体积裁剪后的可观测弧段（线框为示意放大）';
     }
-    if (d.fullRing) {
-      modeTitle += ' · 高空完整圆环';
-      modeSub += ' · 高空模式：360° 完整圆环';
+    if (d.stats[1].fFull >= 0.995 && d.stats[2].fFull >= 0.995) {
+      modeTitle += ' · 完整圆环';
+      modeSub += ' · 双向雨幕视线均完整';
     }
     setText('vbTitle', modeTitle);
     setText('modeBannerTitle', modeTitle);
@@ -4782,9 +4975,30 @@ window.__bootRainbowApp = function () {
       setText('bowSecondaryReason', reasonForView(sStat));
     }
     setText('gammaVal', d.gammaDeg.toFixed(2) + '°');
-    setText('arcFrac', localOnly
+    setText('fullArcFrac', localOnly
       ? '主 ' + lStat1.tag + ' · 副 ' + lStat2.tag
-      : '主 ' + pStat.pct + '% · 副 ' + sStat.pct + '%');
+      : pStat.fullPct + '% / ' + sStat.fullPct + '%');
+    setText('ringEmin', d.eminPrimary.toFixed(1) + '° / ' + d.eminSecondary.toFixed(1) + '°');
+    var rainL = P.rainDistance < 1
+      ? Math.round(P.rainDistance * 1000) + ' m'
+      : P.rainDistance.toFixed(2) + ' km';
+    setText('rainRangeNote',
+      '雨幕/云层：云底 ' + d.rainBaseKm.toFixed(1) + ' km · 云顶/雨幕顶 ' + d.rainTopKm.toFixed(1) +
+      ' km · 厚 ' + d.rainThickKm.toFixed(1) + ' km；水平距离 ' + rainL +
+      ' · 水平半径 ' + Math.round(d.rainRadiusKm) + ' km');
+    var cutShort = function (stat) {
+      if (stat.fFull >= 0.995) return '完整圆环';
+      var bits = [];
+      var missing = Math.max(0, 1 - stat.fFull);
+      var floor = Math.max(0.003, missing * 0.15);
+      if (stat.rainAbove + stat.rainBelow > floor) bits.push('雨幕高度/范围不足');
+      if (stat.cloudBlocked > floor) bits.push('云层/地形遮挡');
+      if (stat.horizonBlocked > floor) bits.push('地平线遮挡');
+      return bits.length ? bits.join(' / ') : '弧段不完整';
+    };
+    setText('ringCutReason', localOnly
+      ? '当前为局部水雾模式；全局雨幕未启用，整圆裁剪针对全局双虹。'
+      : '当前整圆裁剪：主虹 ' + cutShort(d.stats[1]) + '；副虹 ' + cutShort(d.stats[2]) + '。');
     setText('legendPct', localOnly
       ? '主虹 ' + lStat1.tag + ' · 副虹 ' + lStat2.tag
       : '主虹 ' + pStat.tag + ' · 副虹 ' + sStat.tag);
@@ -4880,15 +5094,15 @@ window.__bootRainbowApp = function () {
     $('paramChips').innerHTML =
       '<span class="chip">水滴 <b>' + Math.round(P.dropRadius) + ' μm</b></span>' +
       '<span class="chip">湿度 <b>' + Math.round(P.humidity * 100) + '%</b></span>' +
-      '<span class="chip">云层 <b>' + P.cloudHeight.toFixed(1) + ' km / T ' + P.cloudThickness.toFixed(2) + '</b></span>' +
+      '<span class="chip">云/雨幕 <b>' + d.rainBaseKm.toFixed(1) + '–' + d.rainTopKm.toFixed(1) + ' km · T ' + P.cloudThickness.toFixed(2) + '</b></span>' +
       '<span class="chip">L <b>' + (P.rainDistance < 1 ? Math.round(P.rainDistance * 1000) + ' m' : P.rainDistance.toFixed(2) + ' km') + '</b></span>' +
       '<span class="chip">全局降雨 <b>' + Math.round(P.rainAmount * 100) + '%</b></span>' +
       (P.localMist ? '<span class="chip">局部水雾 <b>开 · ' +
         (P.mistDistance < 1 ? Math.round(P.mistDistance * 1000) + ' m' : P.mistDistance.toFixed(2) + ' km') + '</b></span>' : '');
     if (P.localMist) {
-      $('scaleNote').innerHTML = '局部水雾源中心固定在约 22° 仰角；全局雨幕半径仍按 L tan α 计算。水雾张角 J≈' + d.mistHalfDeg.toFixed(1) + '°，其与虹锥的相交范围见下方“局部水雾 / 非雨后判据”。彩色局部弧段只显示在地平线以上的相交区域；宏观线框为放大示意。';
+      $('scaleNote').innerHTML = '局部水雾源中心固定在约 22° 仰角；全局雨幕半径仍按 L tan α 计算。水雾张角 J≈' + d.mistHalfDeg.toFixed(1) + '°，其与虹锥的相交范围见下方“局部水雾 / 非雨后判据”。彩色局部弧段只显示在地球/地形/云层允许且水雾覆盖的相交区域；宏观线框为放大示意。';
     } else {
-      $('scaleNote').innerHTML = 'L 只缩放虹的物理半径 R<sub>bow</sub>，不改变视角；宏观场景采用局部放大的示意尺度，彩色弧段与水滴只显示在地球表面以上、观察者地平线以上的大气区域，半透明线框为放大示意。';
+      $('scaleNote').innerHTML = 'L 缩放虹的物理半径 R<sub>bow</sub> 与有限雨幕的水平范围；宏观场景采用局部放大的示意尺度。每个方向是否着色由地球遮挡、雨幕/云层三维范围和云层/地形共同决定；半透明线框为放大示意。';
     }
 
     // ------------------------- local-mist criterion card ---------------------
@@ -5720,7 +5934,10 @@ window.__bootRainbowApp = function () {
         totalGain: state.totalGain, cloudTrans: state.cloudTrans, dustTrans: state.dustTrans,
         Dscene: state.Dscene, stats: JSON.parse(JSON.stringify(state.stats)),
         status: JSON.parse(JSON.stringify(state.status)), wheelOpen: wheelOpen, wheelSelection: wheelSelection,
-        wheelPage: wheelPage, fullRing: state.fullRing, localMist: state.localMist,
+        wheelPage: wheelPage, localMist: state.localMist,
+        altBlend: state.altBlend, rainBaseKm: state.rainBaseKm, rainTopKm: state.rainTopKm,
+        rainThickKm: state.rainThickKm, rainRadiusKm: state.rainRadiusKm,
+        eminPrimary: state.eminPrimary, eminSecondary: state.eminSecondary,
         mistAlphaDeg: state.mistAlphaDeg, mistHalfDeg: state.mistHalfDeg,
         localMistGain: state.localMistGain, mistSceneDist: state.mistSceneDist,
         mistSceneRadius: state.mistSceneRadius,
@@ -5800,7 +6017,7 @@ window.__bootRainbowApp = function () {
         }
         var pos = o.geometry.attributes.position;
         var col = o.geometry.attributes.aColor;
-        var visible = 0, below = 0, inside = 0;
+        var visible = 0, below = 0, belowRain = 0, inside = 0;
         for (var i = 0; i < pos.count; i++) {
           if (col.getW(i) <= 1e-4) continue;
           visible++;
@@ -5813,10 +6030,18 @@ window.__bootRainbowApp = function () {
           if (len > 1e-5) {
             var elev = Math.asin(clamp(dy / len, -1, 1)) * RAD;
             var az = Math.atan2(dx, dz);
-            if (state.horizonMask(elev, az) <= 0.08) below++;
+            if (state.horizonMask(elev, az) <= 0.08) {
+              var rayDir = new THREE.Vector3(dx / len, dy / len, dz / len);
+              var tr = state.rainTrace(rayDir, state._rainScratch);
+              if (tr && tr.value > 0.08) belowRain++;
+              else below++;
+            }
           }
         }
-        out[k] = { total: pos.count, visible: visible, aboveHorizonViolations: below, insideEarth: inside };
+        out[k] = {
+          total: pos.count, visible: visible, aboveHorizonViolations: below,
+          rainSupportedBelow: belowRain, insideEarth: inside
+        };
       });
       return out;
     }
