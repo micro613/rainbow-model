@@ -1567,6 +1567,179 @@ sup,sub{font-size:.72em;line-height:0}
 @media (max-height:560px) and (orientation:landscape) and (min-width:761px){
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* --------------------------- teaching guide ------------------------------ */
+.guide-help-btn{
+  gap:6px;
+  border-color:rgba(124,199,255,.24);
+  color:#d9ecf9;
+}
+.guide-help-btn.is-ready{
+  border-color:rgba(124,199,255,.48);
+  background:rgba(12,35,52,.62);
+  box-shadow:inset 0 0 0 1px rgba(124,199,255,.08);
+}
+.guide-help-mark{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:18px;height:18px;flex:0 0 auto;
+  border:1px solid currentColor;border-radius:50%;
+  font-family:var(--mono);font-size:12px;line-height:1;
+  opacity:.86;
+}
+.guide-help-btn.is-ready .guide-help-mark{background:rgba(124,199,255,.14)}
+.guide-help-short{display:none}
+
+.guide-layer{
+  position:fixed;inset:0;z-index:220;
+  display:none;pointer-events:none;
+}
+.guide-layer.open{display:block}
+.guide-shade{
+  position:absolute;inset:0;display:block;
+  width:100%;height:100%;
+  pointer-events:auto;user-select:none;
+}
+.guide-shade-fill{fill:#02070d;fill-opacity:.84}
+.guide-spots{position:absolute;inset:0;pointer-events:none}
+.guide-spot{
+  position:fixed;pointer-events:none;
+  border:1.5px solid rgba(255,218,166,.96);
+  border-radius:16px;
+  box-shadow:0 0 0 1px rgba(3,10,16,.7),0 0 0 5px rgba(255,209,138,.12),0 0 34px rgba(124,199,255,.23);
+}
+.guide-bubble{
+  position:fixed;left:24px;top:24px;
+  z-index:2;
+  width:min(560px,calc(100vw - 28px));
+  max-height:calc(100vh - 28px);
+  max-height:calc(100dvh - 28px);
+  display:flex;flex-direction:column;
+  pointer-events:auto;overflow:hidden;
+  border:1px solid rgba(151,199,230,.3);
+  border-radius:22px;
+  background:linear-gradient(155deg,rgba(15,37,54,.985) 0%,rgba(6,19,31,.985) 64%,rgba(5,15,25,.985) 100%);
+  box-shadow:0 22px 80px rgba(0,0,0,.56),inset 0 1px 0 rgba(255,255,255,.06);
+  animation:guide-in .22s ease-out;
+}
+.guide-bubble::before{
+  content:"";position:absolute;z-index:2;top:0;left:24px;right:24px;height:2px;
+  background:var(--spectrum);opacity:.86;pointer-events:none;
+}
+.guide-bubble:focus{outline:none}
+.guide-content{
+  min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;
+  padding:22px 24px 15px;
+}
+.guide-kicker{
+  display:flex;align-items:center;gap:9px;
+  font-family:var(--mono);font-size:12px;letter-spacing:.13em;
+  color:#8fb7ce;
+}
+.guide-spectrum{width:34px;height:3px;border-radius:99px;background:var(--spectrum);flex:0 0 auto}
+.guide-bubble h2{
+  margin:10px 0 9px;
+  font-family:var(--serif);font-weight:500;
+  font-size:clamp(26px,2.3vw,34px);line-height:1.25;letter-spacing:.01em;
+  color:#f4faff;
+}
+.guide-text{margin:0;font-size:16px;line-height:1.78;color:#cbdde9}
+.guide-points{
+  margin:11px 0 0;padding:0;list-style:none;
+  display:grid;gap:7px;
+}
+.guide-points:empty{display:none}
+.guide-points li{
+  position:relative;padding-left:18px;
+  font-size:14px;line-height:1.65;color:#9fc0d4;
+}
+.guide-points li::before{
+  content:"";position:absolute;left:0;top:.68em;
+  width:6px;height:6px;border-radius:50%;
+  background:var(--warm);box-shadow:0 0 9px rgba(255,209,138,.35);
+}
+.guide-footer{
+  flex:0 0 auto;display:flex;flex-direction:column;gap:10px;
+  padding:12px 20px 13px;
+  border-top:1px solid rgba(143,194,224,.13);
+  background:rgba(4,14,24,.55);
+}
+.guide-progress{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.guide-dots{display:flex;align-items:center;gap:6px}
+.guide-dot{
+  width:7px;height:7px;border-radius:999px;
+  background:rgba(147,186,210,.26);
+  transition:width .2s ease,background .2s ease;
+}
+.guide-dot.done{background:rgba(147,200,230,.55)}
+.guide-dot.active{width:22px;background:linear-gradient(90deg,#7cc7ff,#ffd18a)}
+.guide-count{
+  font-family:var(--mono);font-size:12.5px;letter-spacing:.06em;
+  color:#86acc2;white-space:nowrap;
+}
+.guide-foot-row{display:flex;align-items:center;gap:10px}
+.guide-skip{
+  border:0;background:transparent;
+  color:#93b7cc;font-size:14px;line-height:1.4;
+  padding:7px 2px;cursor:pointer;white-space:nowrap;
+  text-decoration:underline;text-underline-offset:3px;
+  touch-action:manipulation;
+}
+.guide-skip:hover{color:#d8effc}
+.guide-nav{display:flex;gap:8px;margin-left:auto;flex-wrap:nowrap}
+.guide-nav-btn{
+  min-height:40px;padding:8px 16px;
+  border:1px solid rgba(148,193,222,.25);
+  border-radius:999px;
+  background:rgba(128,178,214,.07);
+  color:#d8eaf6;font-size:14.5px;line-height:1.2;
+  cursor:pointer;white-space:nowrap;touch-action:manipulation;
+  transition:border-color .2s ease,background .2s ease,color .2s ease;
+}
+.guide-nav-btn:hover:not(:disabled){
+  border-color:rgba(148,193,222,.5);
+  background:rgba(128,178,214,.14);
+}
+.guide-nav-btn.primary{
+  border-color:rgba(255,209,138,.55);
+  background:linear-gradient(135deg,#ffe2b6,#ffc477);
+  color:#25170a;font-weight:700;
+  box-shadow:0 6px 20px rgba(255,173,83,.16);
+}
+.guide-nav-btn.primary:hover:not(:disabled){background:linear-gradient(135deg,#fff0d5,#ffd18a)}
+.guide-nav-btn:disabled{opacity:.3;cursor:default}
+@keyframes guide-in{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes guide-spot-in{from{opacity:0}to{opacity:1}}
+.guide-layer.open .guide-spot{animation:guide-spot-in .2s ease-out}
+
+@media (max-width:900px){
+  .guide-help-long{display:none}
+  .guide-help-short{display:inline}
+}
+@media (max-width:760px){
+  .guide-help-btn{padding:6px 8px;font-size:13px;gap:4px}
+  .guide-help-mark{width:16px;height:16px;font-size:11px}
+  .guide-bubble{
+    width:calc(100vw - 20px);
+    max-height:calc(100vh - 20px);
+    max-height:calc(100dvh - 20px);
+    border-radius:18px;
+  }
+  .guide-bubble::before{left:18px;right:18px}
+  .guide-content{padding:17px 17px 12px}
+  .guide-bubble h2{font-size:25px;margin:8px 0 7px}
+  .guide-text{font-size:15px;line-height:1.7}
+  .guide-points{gap:6px;margin-top:9px}
+  .guide-points li{font-size:13.5px;line-height:1.6;padding-left:16px}
+  .guide-footer{padding:10px 15px 12px;gap:8px}
+  .guide-foot-row{gap:8px}
+  .guide-nav-btn{min-height:42px;padding:8px 14px;font-size:14px}
+  .guide-skip{font-size:13.5px}
+  .guide-count{font-size:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  .guide-bubble,.guide-layer.open .guide-spot{animation:none}
+}
+
 @media (prefers-reduced-motion:reduce){
   .hint-ring::after{animation:none}
   .loading-ring{animation-duration:3.5s}
@@ -1601,6 +1774,11 @@ sup,sub{font-size:.72em;line-height:0}
           </button>
           <button type="button" id="demoMistBtn" class="ghost-btn">演示局部虹</button>
           <button type="button" id="resetBtn" class="ghost-btn accent">重置到理想态</button>
+          <button type="button" id="guideReplayBtn" class="ghost-btn guide-help-btn" aria-label="再次播放引导" title="再次播放引导">
+            <span class="guide-help-mark" aria-hidden="true">?</span>
+            <span class="guide-help-long">再次播放引导</span>
+            <span class="guide-help-short" aria-hidden="true">引导</span>
+          </button>
         </div>
       </div>
     </header>
@@ -1959,6 +2137,45 @@ sup,sub{font-size:.72em;line-height:0}
   </div>
 </div>
 
+<!-- First-run, six-step teaching guide.  The dark mask is an SVG with rounded
+     cut-outs, so several targets can be highlighted at the same time. -->
+<div class="guide-layer" id="guideLayer" aria-hidden="true">
+  <svg class="guide-shade" id="guideShade" aria-hidden="true" focusable="false" preserveAspectRatio="none">
+    <defs>
+      <mask id="guideMask" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse">
+        <rect id="guideMaskBase" x="0" y="0" width="0" height="0" fill="white"></rect>
+        <g id="guideMaskHoles"></g>
+      </mask>
+    </defs>
+    <rect class="guide-shade-fill" x="0" y="0" width="100%" height="100%" mask="url(#guideMask)"></rect>
+  </svg>
+  <div class="guide-spots" id="guideSpots" aria-hidden="true"></div>
+  <section class="guide-bubble" id="guideBubble" role="dialog" aria-modal="true" aria-labelledby="guideTitle" aria-describedby="guideText" tabindex="-1">
+    <div class="guide-content" id="guideContent">
+      <div class="guide-kicker">
+        <span class="guide-spectrum" aria-hidden="true"></span>
+        <span id="guideKicker">分步引导</span>
+      </div>
+      <h2 id="guideTitle">霓与虹的折射模型</h2>
+      <p id="guideText"></p>
+      <ul id="guidePoints" class="guide-points"></ul>
+    </div>
+    <div class="guide-footer">
+      <div class="guide-progress">
+        <div id="guideDots" class="guide-dots" aria-hidden="true"></div>
+        <span id="guideCount" class="guide-count">1 / 6</span>
+      </div>
+      <div class="guide-foot-row">
+        <button type="button" id="guideSkip" class="guide-skip">跳过引导</button>
+        <div class="guide-nav">
+          <button type="button" id="guidePrev" class="guide-nav-btn">上一步</button>
+          <button type="button" id="guideNext" class="guide-nav-btn primary">下一步</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
 <script>
 /* The application is booted after Three.js loads from one of the CDNs below. */
 (function () {
@@ -2264,7 +2481,7 @@ window.__bootRainbowApp = function () {
     {
       key: 'observerHeight', name: '观察者高度', short: '观察高度', min: 0, max: 30, step: 0.1, def: 0,
       accent: '#c4a7ff', fmt: function (v) { return (v === 0 ? '0' : v.toFixed(1)) + ' km'; },
-      hint: '连续改变观察高度 h 与地平线俯角 γ = arccos(R_E/(R_E+h))。不存在 6 km 完整圆环开关：主/副虹的每个方向都检查“地球遮挡 + 有限雨幕/云层体积 + 云层/地形”。只有视线上、下方向都实际穿过有水滴的体积时才会出现完整圆环；雨幕顶部或水平半径不足会自然截断，并在面板给出原因。把「雨幕顶部高度」提高到观察者之上，可以让更高处重新出现完整圆环。' 
+      hint: '连续改变观察高度 h 与地平线俯角 γ = arccos(R_E/(R_E+h))。不存在 6 km 强制整圆的开关：主/副虹的每个方向都检查“地球遮挡 + 有限雨幕/云层体积 + 云层/地形”。只有视线上、下方向都实际穿过有水滴的体积时，整圆可见比例才会逐步升高；雨幕顶部、底部或水平半径不足会自然截断，并在面板给出原因。把「雨幕顶部高度」提高到观察者之上，可以让更高处重新趋近整圆。' 
     },
     {
       key: 'rainDistance', name: '人眼到雨幕距离 L', short: '雨幕距离', min: 0.05, max: 10, step: 0.05, def: 1,
@@ -2327,6 +2544,11 @@ window.__bootRainbowApp = function () {
   PARAM_DEFS.forEach(function (d) { PARAM_MAP[d.key] = d; });
   var PARAMS = {};
   PARAM_DEFS.forEach(function (d) { PARAMS[d.key] = d.def; });
+  // Visual observer/rain-top values ease toward the slider targets.  The
+  // geometry and camera consume these values, so height changes produce a
+  // continuous growth/fade instead of one-frame pops.
+  var visualObserverHeight = PARAMS.observerHeight;
+  var visualRainTopHeight = PARAMS.rainTopHeight;
   var probeWavelength = 589;
 
   // Two-level wheel navigation. Every physical parameter is reachable from
@@ -2411,10 +2633,15 @@ window.__bootRainbowApp = function () {
   var RAIN_RADIUS_BASE_KM = 5;
   var RAIN_RADIUS_SLOPE_KM = 200;
   var RAIN_RADIUS_THICK_KM = 20;
-  // Integrated droplet density (density * km) needed for a bow sample to be
-  // visible.  The soft interval keeps slider motion continuous.
-  var RAIN_PATH_LO = 0.30;
-  var RAIN_PATH_HI = 1.60;
+  // Soft rain-volume boundaries and medium opacity.  The vertical edge is
+  // 0.5 km, the radial edge is 10% of the horizontal radius.  Opacity is
+  // continuous (1-exp(-path/tau)); there is no hard "visible" threshold.
+  var RAIN_EDGE_KM = 0.5;
+  var RAIN_RADIUS_EDGE = 0.10;
+  var RAIN_OPTICAL_TAU = 1.4;
+  // Diagnostic miss codes used by computeArcStats / the panel.
+  var MISS_NONE = 0, MISS_EARTH = 1, MISS_TOP = 2, MISS_BOTTOM = 3,
+    MISS_RADIUS = 4, MISS_DENSITY = 5, MISS_CLOUD = 6, MISS_TERRAIN = 7;
   var prefersReduced = false;
   try { prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
 
@@ -3171,7 +3398,10 @@ window.__bootRainbowApp = function () {
     depthTest: true, depthWrite: false, blending: THREE.NormalBlending
   });
   [1, 2].forEach(function (k) {
-    var eyeMat = makeRainbowMaterial('add', true);
+    // Eye-view bows are light along the sightline.  Their true Earth/terrain/
+    // cloud occlusion is computed per direction; letting the near-field
+    // terrain mesh depth-test them would create a fixed horizontal cut.
+    var eyeMat = makeRainbowMaterial('add', false);
     var ringBrightMat = makeRainbowMaterial('add', true);
     var coneBrightMat = makeRainbowMaterial('add', true);
     var ghostMat = makeRainbowMaterial('ghost', false);
@@ -3263,7 +3493,7 @@ window.__bootRainbowApp = function () {
   // dark spherical band behind the bows; in the macro view it is a planar dark
   // annulus at the same schematic distance as the bow rings, so the gap reads
   // as a dark region between them without covering either bow.
-  var alexEyeMat = makeAlexanderMaterial(0.17, true, 0x02060c);
+  var alexEyeMat = makeAlexanderMaterial(0.17, false, 0x02060c);
   var alexEyeMesh = new THREE.Mesh(new THREE.BufferGeometry(), alexEyeMat);
   alexEyeMesh.renderOrder = 2.6;
   alexEyeMesh.frustumCulled = false;
@@ -3333,7 +3563,9 @@ window.__bootRainbowApp = function () {
   //   broadening, brightness factors, visibility masks and the reported
   //   arc fractions. Geometry builders consume this object.
   function computeDerived() {
-    var P = PARAMS;
+    var P = Object.assign({}, PARAMS);
+    P.observerHeight = visualObserverHeight;
+    P.rainTopHeight = visualRainTopHeight;
     var h = P.sunEl, hr = h * DEG;
     var sDir = new THREE.Vector3(0, Math.sin(hr), -Math.cos(hr));
     var aDir = new THREE.Vector3(0, -Math.sin(hr), Math.cos(hr));
@@ -3389,6 +3621,12 @@ window.__bootRainbowApp = function () {
     var rainScale = clamp(P.rainAmount, 0, 1);
     var rawGain = humidityGain * supply * cloudTrans * dustTrans * P.sunIntensity * sunDiskNorm * rainScale;
     var totalGain = P.rainDistance <= 0.0001 || P.rainAmount <= 0.0001 ? 0 : Math.min(2.6, rawGain);
+    // Continuous medium factors that enter the directional visibility V.
+    // They are 1 in the clean, nominal case and fade smoothly when the droplet
+    // supply or visibility (dust / thick cloud extinction) is poor.
+    var rainWaterFactor = smoothstep(0.02, 0.35, clamp(P.humidity, 0, 1)) *
+      smoothstep(0.02, 0.35, clamp(P.rainAmount, 0, 1));
+    var rainExtinction = smoothstep(0.02, 0.55, clamp(dustTrans * cloudTrans, 0, 1));
 
     // Schematic distance mapping (angles remain exact):
     //   L = 50 m -> 1.40, L = 1 km -> 4.39, L = 10 km -> 7.39 scene units.
@@ -3454,6 +3692,7 @@ window.__bootRainbowApp = function () {
       rainActive: P.rainAmount > 0.001 && P.humidity > 0.001, rainScale: rainScale,
       rainBaseKm: rainBaseKm, rainThickKm: rainThickKm, rainTopKm: rainTopKm,
       rainRadiusKm: rainRadiusKm, rainCenterKm: P.rainDistance, rainPresence: rainPresence,
+      rainWaterFactor: rainWaterFactor, rainExtinction: rainExtinction,
       altBlend: altBlend,
       eminPrimary: -h - BOW_DATA[1].maxRho, eminSecondary: -h - BOW_DATA[2].maxRho,
       sigmaDiff: sigmaDiff, sigmaSun: sigmaSun, sigma: sigma, whiteMix: whiteMix,
@@ -3543,74 +3782,148 @@ window.__bootRainbowApp = function () {
     // Continuous optical-depth probe through the finite rain/cloud layer.  t is
     // in km along the sightline, starting at the observer.  The Earth sphere is
     // tangent to the local ground plane; the observer sits h km above it.
-    var rainScratch = { value: 0, path: 0, earthBlocked: false, entered: false };
+    var rainScratch = {
+      value: 0, path: 0, opacity: 0, miss: MISS_NONE,
+      earthBlocked: false, entered: false
+    };
     d._rainScratch = rainScratch;
     d.rainTrace = function (dir, out) {
       out = out || rainScratch;
       out.value = 0;
       out.path = 0;
+      out.opacity = 0;
+      out.miss = MISS_NONE;
       out.earthBlocked = false;
       out.entered = false;
-      if (!rainPresence) return out;
+      if (!rainPresence) {
+        out.miss = MISS_DENSITY;
+        return out;
+      }
       var obsH = Math.max(0, P.observerHeight);
       var dx = dir.x, dy = dir.y, dz = dir.z;
       var base = rainBaseKm, top = rainTopKm, radius = rainRadiusKm, cz = rainCenterKm;
-      var raw0, raw1;
+
+      // Vertical slab interval in path length t (km).
+      var hasVert = true, raw0 = 0, raw1 = 0;
       if (Math.abs(dy) < 1e-8) {
-        if (obsH < base || obsH > top) return out;
-        raw0 = 0; raw1 = 1e9;
+        if (obsH < base || obsH > top) hasVert = false;
+        else { raw0 = 0; raw1 = 1e9; }
       } else {
         var za = (base - obsH) / dy;
         var zb = (top - obsH) / dy;
         raw0 = Math.min(za, zb);
         raw1 = Math.max(za, zb);
+        if (raw1 <= 0) hasVert = false;
       }
-      // Finite horizontal radius: |(t dx, t dz) - (0, cz)| <= radius.
+
+      // Finite horizontal radius around the anti-solar centre at distance L.
       var A = dx * dx + dz * dz;
       var B = -2 * cz * dz;
       var C = cz * cz - radius * radius;
-      var c0, c1;
+      var hasCyl = true, c0, c1;
       if (A < 1e-12) {
-        if (C > 0) return out;
-        c0 = -1e9; c1 = 1e9;
+        if (C > 0) hasCyl = false;
+        else { c0 = -1e9; c1 = 1e9; }
       } else {
         var discC = B * B - 4 * A * C;
-        if (discC <= 0) return out;
-        var sqC = Math.sqrt(discC);
-        c0 = (-B - sqC) / (2 * A);
-        c1 = (-B + sqC) / (2 * A);
+        if (discC <= 0) hasCyl = false;
+        else {
+          var sqC = Math.sqrt(discC);
+          c0 = (-B - sqC) / (2 * A);
+          c1 = (-B + sqC) / (2 * A);
+          if (c1 <= 0) hasCyl = false;
+        }
       }
-      // Earth intersection from the observer above the local tangent plane.
+
+      // Real ray/sphere intersection.  tEarth is in the same km/path units.
       var Be = 2 * (obsH + RE_KM) * dy;
       var Ce = obsH * obsH + 2 * obsH * RE_KM;
       var discE = Be * Be - 4 * Ce;
       var tEarth = Infinity;
       if (discE >= 0) {
         var tE = (-Be - Math.sqrt(discE)) / 2;
-        if (tE > 0) tEarth = tE;
+        if (tE >= -1e-9) tEarth = Math.max(0, tE);
       }
-      var t0 = Math.max(0, raw0, c0);
-      var t1 = Math.min(raw1, c1, tEarth);
-      if (t1 <= t0 + 1e-6) {
-        out.earthBlocked = isFinite(tEarth) &&
-          (tEarth <= Math.max(0, raw0, c0) + 1e-6 || Math.min(raw1, c1) <= 0);
+
+      var valid = hasVert && hasCyl;
+      var t0 = valid ? Math.max(0, raw0, c0) : Infinity;
+      var t1 = valid ? Math.min(raw1, c1, tEarth) : -Infinity;
+      if (!valid || t1 <= t0 + 1e-6) {
+        // Classify why this direction does not reach droplets.  Earth is
+        // checked first so a ground-level downward ray is not mislabeled as
+        // "rain bottom"; a lateral miss is labeled by the cylinder.
+        var startPotential = Math.max(0,
+          hasVert ? raw0 : -Infinity,
+          hasCyl ? c0 : -Infinity);
+        var vertStart = hasVert ? Math.max(0, raw0) : Infinity;
+        var vertEnd = hasVert ? Math.min(raw1, tEarth) : -Infinity;
+        var cylStart = hasCyl ? Math.max(0, c0) : Infinity;
+        var cylEnd = hasCyl ? Math.min(c1, tEarth) : -Infinity;
+        var vertOk = vertEnd > vertStart + 1e-6;
+        var cylOk = cylEnd > cylStart + 1e-6;
+        if (isFinite(tEarth) && tEarth <= startPotential + 1e-6) {
+          out.miss = MISS_EARTH;
+        } else if (!hasVert) {
+          if (dy >= 0) out.miss = MISS_TOP;
+          else if (isFinite(tEarth)) out.miss = MISS_EARTH;
+          else out.miss = MISS_BOTTOM;
+        } else if (!hasCyl) {
+          if (vertOk) out.miss = MISS_RADIUS;
+          else if (isFinite(tEarth)) out.miss = MISS_EARTH;
+          else out.miss = dy >= 0 ? MISS_TOP : MISS_BOTTOM;
+        } else if (vertOk && !cylOk) {
+          out.miss = MISS_RADIUS;
+        } else if (!vertOk && cylOk) {
+          if (isFinite(tEarth) && tEarth <= vertStart + 1e-6) out.miss = MISS_EARTH;
+          else out.miss = dy >= 0 ? MISS_TOP : MISS_BOTTOM;
+        } else if (isFinite(tEarth)) {
+          out.miss = MISS_EARTH;
+        } else if (vertOk) {
+          out.miss = MISS_RADIUS;
+        } else {
+          out.miss = dy >= 0 ? MISS_TOP : MISS_BOTTOM;
+        }
+        out.earthBlocked = out.miss === MISS_EARTH;
         return out;
       }
+
       out.entered = true;
-      var n = 12, sum = 0;
-      var edgeKm = Math.min(1.5, Math.max(0.05, (top - base) * 0.25));
+      var edgeZ = Math.min(RAIN_EDGE_KM, Math.max(0.02, (top - base) * 0.25));
+      var edgeR = Math.max(0.02, radius * RAIN_RADIUS_EDGE);
+      var n = Math.max(10, Math.min(24, Math.ceil((t1 - t0) / 0.5)));
+      var sum = 0;
       for (var j = 0; j < n; j++) {
         var t = t0 + (j + 0.5) * (t1 - t0) / n;
         var yy = obsH + dy * t;
         var xx = dx * t, zz = dz * t;
-        var sz = smoothstep(base, base + edgeKm, yy) *
-          (1 - smoothstep(top - edgeKm, top, yy));
+        var sz = smoothstep(base, base + edgeZ, yy) *
+          (1 - smoothstep(top - edgeZ, top, yy));
         var rr = Math.sqrt(xx * xx + (zz - cz) * (zz - cz));
-        var sr = 1 - smoothstep(0.82, 1, rr / radius);
+        var sr = 1 - smoothstep(radius - edgeR, radius, rr);
         sum += sz * sr * ((t1 - t0) / n);
       }
       out.path = sum;
-      out.value = clamp(smoothstep(RAIN_PATH_LO, RAIN_PATH_HI, sum) * rainPresence, 0, 1);
+      out.opacity = 1 - Math.exp(-sum / RAIN_OPTICAL_TAU);
+      // Beer-Lambert opacity along the sampled sightlines, multiplied by
+      // droplet supply and extinction.  The final smoothstep is a per-ray
+      // visibility ramp: very short/attenuated paths contribute zero, longer
+      // paths fade in continuously.  It is not a whole-ring switch; the arc
+      // length grows direction by direction as rain volume supports it.
+      var mediumV = out.opacity * rainWaterFactor * rainExtinction;
+      out.value = clamp(smoothstep(0.55, 1.0, mediumV), 0, 1);
+
+      if (out.value < 0.02) {
+        // A short path or a low-density ray is still a smooth fade, but give
+        // the panel a useful near-boundary classification.
+        var tm = (t0 + t1) / 2;
+        var ym = obsH + dy * tm;
+        var xm = dx * tm, zm = dz * tm;
+        var rm = Math.sqrt(xm * xm + (zm - cz) * (zm - cz));
+        if (ym < base + edgeZ * 1.5) out.miss = MISS_BOTTOM;
+        else if (ym > top - edgeZ * 1.5) out.miss = MISS_TOP;
+        else if (rm > radius - edgeR * 1.5) out.miss = MISS_RADIUS;
+        else out.miss = MISS_DENSITY;
+      }
       return out;
     };
 
@@ -3676,7 +3989,7 @@ window.__bootRainbowApp = function () {
       var lo = BOW_DATA[k].minRho - 3 * sigma;
       var hi = BOW_DATA[k].maxRho + 3 * sigma;
       var profile = d.profileFns[k];
-      var nr = 12, na = 240;
+      var nr = 14, na = 280;
       var peaks = new Float32Array(nr + 1);
       for (var ir = 0; ir <= nr; ir++) {
         var pr = profile(lerp(lo, hi, ir / nr));
@@ -3684,7 +3997,7 @@ window.__bootRainbowApp = function () {
       }
       var dir = new THREE.Vector3();
       var wTotal = 0, wH = 0, wHC = 0, wVis = 0;
-      var wHorizon = 0, wRainAbove = 0, wRainBelow = 0, wCloud = 0;
+      var wEarth = 0, wTop = 0, wBottom = 0, wRadius = 0, wCloud = 0, wDensity = 0;
       for (var iz = 0; iz < na; iz++) {
         var phi = -PI + TAU * iz / na;
         for (var jr = 0; jr <= nr; jr++) {
@@ -3696,25 +4009,26 @@ window.__bootRainbowApp = function () {
           var hm = d.horizonMask(elev, az);
           var cm = d.cloudMask(dir);
           var tr = d.rainTrace(dir, d._rainScratch);
-          var vis = d.openAt(dir, elev, az);
+          var margin = elev + d.gammaDeg - terrainBumpDeg(az);
+          var low = 1 - smoothstep(-0.22, 0.08, margin);
+          var gate = Math.max(hm, low);
+          var vis = clamp(tr.value * cm * gate, 0, 1);
           wTotal += peak;
           wH += peak * hm;
           wHC += peak * hm * cm;
           wVis += peak * vis;
           if (vis < 0.995) {
             var miss = peak * (1 - vis);
-            if (hm > 0.4) {
-              // Above the apparent horizon, missing light is either rain
-              // range/height or cloud/terrain obstruction.
-              if (cm < 0.98) wCloud += miss;
-              else if (tr.value < 0.02) wRainAbove += miss;
-              else wRainAbove += miss;
-            } else {
-              // Below the apparent horizon, Earth's limb is the natural block;
-              // rays that do reach droplets are included in wVis instead.
-              if (cm < 0.98) wCloud += miss;
-              else wHorizon += miss;
-            }
+            if (tr.miss === MISS_EARTH) wEarth += miss;
+            else if (tr.miss === MISS_TOP) wTop += miss;
+            else if (tr.miss === MISS_BOTTOM) wBottom += miss;
+            else if (tr.miss === MISS_RADIUS) wRadius += miss;
+            else if (tr.miss === MISS_DENSITY) wDensity += miss;
+            else if (gate < 0.995) wEarth += miss;
+            else if (cm < 0.995) wCloud += miss;
+            else if (tr.value < 0.995) wDensity += miss;
+            else if (hm < 0.995) wEarth += miss;
+            else wDensity += miss;
           }
         }
       }
@@ -3724,12 +4038,37 @@ window.__bootRainbowApp = function () {
         fHC: wTotal > 0 ? wHC / wTotal : 0,
         fAll: fFull,
         fFull: fFull,
-        rainAbove: wTotal > 0 ? wRainAbove / wTotal : 0,
-        rainBelow: wTotal > 0 ? wRainBelow / wTotal : 0,
+        earthBlocked: wTotal > 0 ? wEarth / wTotal : 0,
+        rainTop: wTotal > 0 ? wTop / wTotal : 0,
+        rainBottom: wTotal > 0 ? wBottom / wTotal : 0,
+        rainRadius: wTotal > 0 ? wRadius / wTotal : 0,
         cloudBlocked: wTotal > 0 ? wCloud / wTotal : 0,
-        horizonBlocked: wTotal > 0 ? wHorizon / wTotal : 0
+        densityBlocked: wTotal > 0 ? wDensity / wTotal : 0,
+        horizonBlocked: wTotal > 0 ? wEarth / wTotal : 0,
+        rainAbove: wTotal > 0 ? wTop / wTotal : 0,
+        rainBelow: wTotal > 0 ? wBottom / wTotal : 0
       };
     });
+    return out;
+  }
+
+  function arcBlockerReasons(stat) {
+    var missing = Math.max(0, 1 - stat.fFull);
+    var floor = Math.max(0.003, missing * 0.15);
+    var rows = [
+      [stat.earthBlocked || 0, '地球地平线'],
+      [stat.rainTop || 0, '雨幕顶部'],
+      [stat.rainBottom || 0, '雨幕底部'],
+      [stat.rainRadius || 0, '水平半径'],
+      [stat.cloudBlocked || 0, '云层遮挡'],
+      [stat.densityBlocked || 0, '水滴密度/消光']
+    ];
+    rows.sort(function (a, b) { return b[0] - a[0]; });
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i][0] > floor) out.push(rows[i][1]);
+    }
+    if (!out.length && missing > 0.004) out.push('水滴密度/消光');
     return out;
   }
 
@@ -3745,9 +4084,6 @@ window.__bootRainbowApp = function () {
     var pct = clamp(Math.round(f * 100), 0, 100);
     var fullPct = clamp(Math.round(clamp(stat.fFull, 0, 1) * 100), 0, 100);
     var gain = d.totalGain * BOW_GAIN[k] * (k === 2 ? d.secondaryGlobalFactor : 1);
-    var missingRain = stat.rainAbove + stat.rainBelow;
-    var missingCloud = stat.cloudBlocked;
-    var missingHorizon = stat.horizonBlocked;
     if (!d.rainActive) {
       return {
         code: 'dark', tag: '亮度隐没', cls: 'off',
@@ -3757,19 +4093,14 @@ window.__bootRainbowApp = function () {
         pct: 0, f: 0, fullPct: 0
       };
     }
-    var blockers = [];
-    // Report the dominant missing-light causes relative to the total deficit;
-    // a fixed absolute threshold would hide the last few percent of a nearly
-    // complete ring while over-reporting tiny near-horizon residue at ground.
-    var missingTotal = Math.max(0, 1 - stat.fFull);
-    var blockerFloor = Math.max(0.003, missingTotal * 0.15);
-    if (missingRain > blockerFloor) blockers.push('雨幕高度/范围不足');
-    if (missingCloud > blockerFloor) blockers.push('云层/地形遮挡');
-    if (missingHorizon > blockerFloor && stat.fFull < 0.995) blockers.push('地平线遮挡');
+    var blockers = arcBlockerReasons(stat);
     var blockText = blockers.length ? blockers.join(' · ') : '';
+    var avoidable = (stat.rainTop + stat.rainBottom + stat.rainRadius +
+      stat.cloudBlocked + stat.densityBlocked) > 0.06;
     var code, tag, cls, reason;
     if (stat.fFull <= 0.012) {
-      if (P.sunEl >= thr && missingRain <= 0.012 && missingCloud <= 0.012) {
+      if (P.sunEl >= thr && (stat.rainTop + stat.rainBottom + stat.rainRadius) <= 0.012 &&
+        stat.cloudBlocked <= 0.012) {
         code = 'gone'; tag = '已消失'; cls = 'off';
         var goneCmp = P.sunEl > thr ? '>' : '≥';
         reason = '几何截断：h⊙ ' + P.sunEl.toFixed(1) + '° ' + goneCmp + ' ' + thr.toFixed(1) +
@@ -3798,17 +4129,10 @@ window.__bootRainbowApp = function () {
           reason = '亮度衰减消失（非几何截断）：' + causeText + '使亮度降至可见阈值以下';
         }
       }
-    } else if (stat.fFull >= 0.995) {
-      code = 'visible'; tag = '完整圆环'; cls = 'ok';
-      reason = '雨幕体积覆盖整个视锥 · 整圆可见 100%';
     } else {
-      var avoidable = missingRain > 0.06 || missingCloud > 0.055;
       if (f < 0.90 || avoidable) {
         code = 'partial'; tag = f < 0.55 ? '严重截断' : '被截断'; cls = 'part';
         reason = (blockText || '弧段不完整') + ' · 整圆可见 ' + fullPct + '%';
-      } else if (P.sunEl > thr - 5.0 && missingHorizon > 0.24) {
-        code = 'partial'; tag = '贴近地平线'; cls = 'part';
-        reason = '太阳高度接近 ' + thr.toFixed(1) + '° 阈值 · 地平线剪短弧段 · 整圆可见 ' + fullPct + '%';
       } else {
         code = 'visible'; tag = '可观测'; cls = 'ok';
         reason = (blockText ? blockText + ' · ' : '') + '整圆可见 ' + fullPct + '%';
@@ -4268,7 +4592,7 @@ window.__bootRainbowApp = function () {
     if (view === 'eye') {
       for (k = 1; k <= 2; k++) {
         b = bowMeshes[k];
-        assignGeometry(b.eye, buildBandGeometry(d, k, 'eye', true, d.bowSigma[k], d.bowWhiteMix[k], { az: 192, rad: 14 }));
+        assignGeometry(b.eye, buildBandGeometry(d, k, 'eye', true, d.bowSigma[k], d.bowWhiteMix[k], { az: 240, rad: 16 }));
         // No hard sun-elevation switch for the global bows: at altitude the
         // below-horizon half of the cone can still be lit through rain.
         b.eyeMat.uniforms.uGain.value =
@@ -4925,10 +5249,6 @@ window.__bootRainbowApp = function () {
       panelMode = isEye ? '当前：人眼视角 · 仅显示可观测霓虹弧段'
         : '当前：宏观视角 · 仅显示雨幕体积裁剪后的可观测弧段（线框为示意放大）';
     }
-    if (d.stats[1].fFull >= 0.995 && d.stats[2].fFull >= 0.995) {
-      modeTitle += ' · 完整圆环';
-      modeSub += ' · 双向雨幕视线均完整';
-    }
     setText('vbTitle', modeTitle);
     setText('modeBannerTitle', modeTitle);
     setText('modeBannerSub', modeSub);
@@ -4991,14 +5311,8 @@ window.__bootRainbowApp = function () {
       ' km · 厚 ' + d.rainThickKm.toFixed(1) + ' km；水平距离 ' + rainL +
       ' · 水平半径 ' + Math.round(d.rainRadiusKm) + ' km');
     var cutShort = function (stat) {
-      if (stat.fFull >= 0.995) return '完整圆环';
-      var bits = [];
-      var missing = Math.max(0, 1 - stat.fFull);
-      var floor = Math.max(0.003, missing * 0.15);
-      if (stat.rainAbove + stat.rainBelow > floor) bits.push('雨幕高度/范围不足');
-      if (stat.cloudBlocked > floor) bits.push('云层/地形遮挡');
-      if (stat.horizonBlocked > floor) bits.push('地平线遮挡');
-      return bits.length ? bits.join(' / ') : '弧段不完整';
+      var bits = arcBlockerReasons(stat);
+      return bits.length ? bits.join(' / ') : '无主要截断';
     };
     setText('ringCutReason', localOnly
       ? '当前为局部水雾模式；全局雨幕未启用，整圆裁剪针对全局双虹。'
@@ -5186,6 +5500,8 @@ window.__bootRainbowApp = function () {
   var downPointers = new Set();
   var wheelPos = { x: 24, y: 100, userMoved: false };
   var wheelDrag = null;
+  var guideOpen = false;
+  var guideStep = 0;
 
   function scheduleUpdate() { needsUpdate = true; }
 
@@ -5569,7 +5885,7 @@ window.__bootRainbowApp = function () {
   }
 
   function openWheel() {
-    if (wheelOpen) return;
+    if (wheelOpen || guideOpen) return;
     wheelOpen = true;
     wheelSelection = null;
     wheelPage = 'main';
@@ -5629,7 +5945,7 @@ window.__bootRainbowApp = function () {
     lp.active = false;
   }
   function armLongPress(e) {
-    if (wheelOpen) return;
+    if (wheelOpen || guideOpen) return;
     if (e.button !== undefined && e.button !== 0) return;
     if (e.isPrimary === false) return;
     var t = e.target;
@@ -5792,12 +6108,17 @@ window.__bootRainbowApp = function () {
     dispersionScale = PARAMS.dispersionScale;
     rebuildSpectralRows();
   }
+  function snapVisualParams() {
+    visualObserverHeight = PARAMS.observerHeight;
+    visualRainTopHeight = PARAMS.rainTopHeight;
+  }
 
   function resetIdealState() {
     closeWheel();
     wheelPos.userMoved = false;
     PARAM_DEFS.forEach(function (def) { PARAMS[def.key] = def.def; });
     syncSpecialParams();
+    snapVisualParams();
     view = 'eye';
     resetViewAngles();
     updateAll();
@@ -5816,6 +6137,7 @@ window.__bootRainbowApp = function () {
       mistDensity: 0.7, mistDropRadius: 80
     });
     syncSpecialParams();
+    snapVisualParams();
     closeWheel();
     wheelPos.userMoved = false;
     view = 'eye';
@@ -5830,6 +6152,7 @@ window.__bootRainbowApp = function () {
       localMist: 1, rainAmount: 0, humidity: 0, cloudThickness: 0.02, dust: 0
     });
     if (PARAMS.mistDensity <= 0.001) PARAMS.mistDensity = 0.7;
+    snapVisualParams();
     closeWheel();
     updateAll();
     showToast('晴天模式：全局降雨与厚云已关闭，仅保留太阳与局部水雾源');
@@ -5865,6 +6188,7 @@ window.__bootRainbowApp = function () {
     camera.updateProjectionMatrix();
     applyCamera();
     if (wheelOpen) placeWheel();
+    if (guideOpen) positionGuide();
   }
   function queueResize() {
     if (resizeQueued) return;
@@ -5885,10 +6209,30 @@ window.__bootRainbowApp = function () {
   var elapsed = 0;
   var frameCount = 0;
   var loadingHidden = false;
+  function easeVisualParams(dt) {
+    var alpha = 1 - Math.exp(-Math.max(0, dt) * 10);
+    var changed = false;
+    var targetH = PARAMS.observerHeight;
+    var dH = targetH - visualObserverHeight;
+    if (Math.abs(dH) > 1e-4) {
+      visualObserverHeight += dH * alpha;
+      if (Math.abs(targetH - visualObserverHeight) < 1e-4) visualObserverHeight = targetH;
+      changed = true;
+    }
+    var targetT = PARAMS.rainTopHeight;
+    var dT = targetT - visualRainTopHeight;
+    if (Math.abs(dT) > 1e-4) {
+      visualRainTopHeight += dT * alpha;
+      if (Math.abs(targetT - visualRainTopHeight) < 1e-4) visualRainTopHeight = targetT;
+      changed = true;
+    }
+    if (changed) needsUpdate = true;
+  }
   function animate() {
     window.requestAnimationFrame(animate);
     var dt = Math.min(clock.getDelta(), 0.05);
     elapsed += dt;
+    easeVisualParams(dt);
     if (needsUpdate) {
       needsUpdate = false;
       updateAll();
@@ -5911,8 +6255,392 @@ window.__bootRainbowApp = function () {
     if (!loadingHidden && frameCount >= 2) {
       loadingHidden = true;
       if (loading) loading.classList.add('hidden');
+      window.setTimeout(maybeAutoOpenGuide, 360);
     }
   }
+
+  // ---------------------------- teaching guide ------------------------------
+  // Shown once on a fresh browser profile; skipping also counts as seen.  The
+  // replay entry lives in the header permanently, so a skipped guide can
+  // always be shown again in a classroom.
+  var GUIDE_KEY = 'rainbow-refraction-guide-seen-v1';
+  var GUIDE_TOTAL = 6;
+  var guideSeen = false;
+  try { guideSeen = window.localStorage.getItem(GUIDE_KEY) === '1'; } catch (err) {}
+  // Optional classroom shortcut: ?guide=1 replays even if the profile has
+  // already seen the guide.  Normal visits still use localStorage only.
+  try { if (/[?&]guide=1(?:&|$)/.test(window.location.search)) guideSeen = false; } catch (err) {}
+  var guideAutoTimer = 0;
+  var guideLastFocus = null;
+  var guideRects = [];
+  var guideLayer = $('guideLayer');
+  var guideBubble = $('guideBubble');
+  var guideShade = $('guideShade');
+  var guideMaskBase = $('guideMaskBase');
+  var guideMaskHoles = $('guideMaskHoles');
+  var guideSpots = $('guideSpots');
+  var guideDots = $('guideDots');
+  var guidePrev = $('guidePrev');
+  var guideNext = $('guideNext');
+  var guideContent = $('guideContent');
+
+  var GUIDE_STEPS = [
+    {
+      kicker: '欢迎 · 主题',
+      title: '霓与虹的折射模型',
+      text: '这是一台可以亲手调试的大气光学模型。它从真实的三维雨幕出发，追踪阳光在空气—水滴界面的折射、内反射与色散，而不是直接画出一圈彩虹。',
+      points: [
+        '核心是空气—水滴界面的折射，以及水的色散 n(λ)：不同波长折射率不同，颜色因此分开。',
+        '主虹由一次内反射形成，视角约 42°；副虹由两次内反射形成，视角约 51°。',
+        '升高观察者时，弧段会由地面半圆逐渐变为高空圆环——每一步都由雨幕体积和视线决定。'
+      ],
+      targets: ['.brand']
+    },
+    {
+      kicker: '视角 · 双视角切换',
+      title: '现场观察，还是宏观几何',
+      text: '两枚视角按钮都在右上角，随时可以切换，3D 场景和实时物理量会同步更新。',
+      points: [
+        '人眼视角只显示从观察者出发、穿过真实雨滴并躲开遮挡的可观测弧段。',
+        '宏观视角把观察者放大到地球旁，同时显示地球、太阳、人、云层与完整虹锥，适合讲解几何关系。'
+      ],
+      targets: ['.view-toggle']
+    },
+    {
+      kicker: '操作 · 参数轮盘',
+      title: '参数轮盘：一次只调一个变量',
+      text: '长按 3D 场景 0.4 秒，或点击顶部「参数轮盘」，即可呼出两级分类轮盘；每类最多六项，先选分类再挑参数。',
+      points: [
+        '四个分类是：太阳与观察者、天气与介质、局部水雾、色散与视角。',
+        '拖动「观察者高度」时，弧段会随真实地球遮挡和雨幕体积连续裁剪：地面双虹半圆会逐步补全为高空圆环。',
+        '引导期间长按轮盘已暂时停用，完成或跳过后会自动恢复。'
+      ],
+      targets: ['#wheelOpenBtn']
+    },
+    {
+      kicker: '快捷演示 · 一键对照',
+      title: '一键对照两种典型场景',
+      text: '这两个按钮把重要对照收成一步，课堂上可以快速切换。',
+      points: [
+        '「演示局部虹」：切到非雨后的局部水雾，显示短弧彩虹，并保留太阳、喷雾和可调的水雾参数。',
+        '「重置到理想态」：一键回到地面人眼双虹——点光源、无灰尘、500 μm 大水滴，主虹明亮、副虹较暗，亚历山大暗带清晰。'
+      ],
+      targets: ['#demoMistBtn', '#resetBtn']
+    },
+    {
+      kicker: '实时物理量 · 数据面板',
+      title: '下滑面板：边拖动，边看读数',
+      text: '四张核心卡片：「色散与斯涅尔定律」「最小偏向角与双虹」「可见性」「局部水雾」。拖动探针波长 λ，看 n(λ)、折射角以及主虹约 42°、副虹约 51°的变化。',
+      points: [
+        '副虹更暗，主虹与副虹之间是亚历山大暗带；「可见性」还显示 γ 与逐方向截断原因。',
+        '「局部水雾」解释非雨后短弧虹的命中条件；引导不暂停计算或渲染。'
+      ],
+      targets: ['#panel'],
+      fitAbove: true,
+      wide: true
+    },
+    {
+      kicker: '开始探索 · 引导结束',
+      title: '现在可以开始自由探索了',
+      text: '引导到这里结束。现在可以切换视角、长按呼出轮盘、拖动探针和观察者高度，或点快捷按钮对照不同场景。',
+      points: [
+        '之后随时点击顶部的「再次播放引导」即可重播；课堂展示时也可以重播或跳过。',
+        '引导不会改变初始理想态：主虹明亮、副虹较暗、亚历山大暗带可见，人眼视角仍是地面双虹半圆。'
+      ],
+      targets: ['#guideReplayBtn']
+    }
+  ];
+
+  function setGuideReplayButtonReady(ready) {
+    var btn = $('guideReplayBtn');
+    if (!btn) return;
+    btn.classList.toggle('is-ready', !!ready);
+  }
+
+  function buildGuideDots() {
+    if (!guideDots) return;
+    guideDots.innerHTML = '';
+    for (var i = 0; i < GUIDE_TOTAL; i++) {
+      var dot = document.createElement('span');
+      dot.className = 'guide-dot';
+      guideDots.appendChild(dot);
+    }
+  }
+
+  function updateGuideProgress() {
+    if (!guideDots) return;
+    for (var i = 0; i < guideDots.children.length; i++) {
+      var dot = guideDots.children[i];
+      dot.className = 'guide-dot' + (i === guideStep ? ' active' : (i < guideStep ? ' done' : ''));
+    }
+    var count = $('guideCount');
+    if (count) count.textContent = (guideStep + 1) + ' / ' + GUIDE_TOTAL;
+  }
+
+  function getGuideTargetRects(step) {
+    var rects = [];
+    if (!step || !step.targets) return rects;
+    for (var i = 0; i < step.targets.length; i++) {
+      var el = document.querySelector(step.targets[i]);
+      if (!el) continue;
+      var r = el.getBoundingClientRect();
+      if (r.width > 2 && r.height > 2) rects.push(r);
+    }
+    return rects;
+  }
+
+  function refreshGuideHighlight() {
+    var step = GUIDE_STEPS[guideStep];
+    guideRects = getGuideTargetRects(step);
+    var w = Math.max(1, window.innerWidth);
+    var h = Math.max(1, window.innerHeight);
+    if (guideShade) guideShade.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    if (guideMaskBase) {
+      guideMaskBase.setAttribute('width', String(w));
+      guideMaskBase.setAttribute('height', String(h));
+    }
+    if (guideMaskHoles) guideMaskHoles.innerHTML = '';
+    if (guideSpots) guideSpots.innerHTML = '';
+    for (var i = 0; i < guideRects.length; i++) {
+      var r = guideRects[i];
+      var pad = 6;
+      var x = Math.max(2, Math.round(r.left - pad));
+      var y = Math.max(2, Math.round(r.top - pad));
+      var right = Math.min(w - 2, Math.round(r.right + pad));
+      var bottom = Math.min(h - 2, Math.round(r.bottom + pad));
+      var rw = Math.max(2, right - x);
+      var rh = Math.max(2, bottom - y);
+      if (guideMaskHoles) {
+        var hole = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        hole.setAttribute('x', String(x));
+        hole.setAttribute('y', String(y));
+        hole.setAttribute('width', String(rw));
+        hole.setAttribute('height', String(rh));
+        hole.setAttribute('rx', '14');
+        hole.setAttribute('fill', 'black');
+        guideMaskHoles.appendChild(hole);
+      }
+      if (guideSpots) {
+        var spot = document.createElement('div');
+        spot.className = 'guide-spot';
+        spot.style.left = x + 'px';
+        spot.style.top = y + 'px';
+        spot.style.width = rw + 'px';
+        spot.style.height = rh + 'px';
+        guideSpots.appendChild(spot);
+      }
+    }
+  }
+
+  function positionGuide() {
+    if (!guideOpen || !guideBubble) return;
+    var w = Math.max(1, window.innerWidth);
+    var h = Math.max(1, window.innerHeight);
+    var step = GUIDE_STEPS[guideStep];
+    guideBubble.style.width = (step && step.wide && w > 760) ? Math.min(700, w - 28) + 'px' : '';
+    var fitAbove = !!(step && step.fitAbove && w > 760 && guideRects.length);
+    if (fitAbove) {
+      var topEdge = Infinity;
+      for (var ti = 0; ti < guideRects.length; ti++) topEdge = Math.min(topEdge, guideRects[ti].top);
+      // Keep the whole panel visible: cap the card to the free stage above it
+      // and let its own copy area scroll if the window is unusually short.
+      guideBubble.style.maxHeight = Math.max(260, Math.min(h - 24, topEdge - 30)) + 'px';
+    } else {
+      guideBubble.style.maxHeight = '';
+    }
+    var bw = guideBubble.offsetWidth || 540;
+    var bh = guideBubble.offsetHeight || 360;
+    var left = (w - bw) / 2;
+    var top = (h - bh) / 2;
+    if (guideRects.length) {
+      var minL = Infinity, minT = Infinity, maxR = -Infinity, maxB = -Infinity;
+      for (var i = 0; i < guideRects.length; i++) {
+        var r = guideRects[i];
+        minL = Math.min(minL, r.left); minT = Math.min(minT, r.top);
+        maxR = Math.max(maxR, r.right); maxB = Math.max(maxB, r.bottom);
+      }
+      var mobile = w <= 760;
+      if (fitAbove) {
+        top = minT - 18 - bh;
+      } else if (mobile) {
+        // On portrait phones dock the card in the larger free half.  The
+        // footer controls live inside the card, so they can never be covered
+        // by a highlight or another overlay.
+        top = minT > h * 0.44 ? 12 : h - bh - 12;
+      } else {
+        var below = maxB + 18;
+        var above = minT - 18 - bh;
+        if (below + bh <= h - 12) top = below;
+        else if (above >= 12) top = above;
+        else top = Math.max(12, Math.min(h - bh - 12, below));
+      }
+      left = mobile ? (w - bw) / 2 : (minL + maxR) / 2 - bw / 2;
+    }
+    left = Math.max(12, Math.min(w - bw - 12, left));
+    top = Math.max(12, Math.min(h - bh - 12, top));
+    guideBubble.style.left = Math.round(left) + 'px';
+    guideBubble.style.top = Math.round(top) + 'px';
+  }
+
+  function renderGuideStep() {
+    var step = GUIDE_STEPS[guideStep];
+    if (!step) return;
+    var kicker = $('guideKicker');
+    var title = $('guideTitle');
+    var text = $('guideText');
+    var points = $('guidePoints');
+    if (kicker) kicker.textContent = step.kicker;
+    if (title) title.textContent = step.title;
+    if (text) text.textContent = step.text;
+    if (points) {
+      points.innerHTML = '';
+      for (var i = 0; i < step.points.length; i++) {
+        var li = document.createElement('li');
+        li.textContent = step.points[i];
+        points.appendChild(li);
+      }
+    }
+    updateGuideProgress();
+    if (guidePrev) guidePrev.disabled = guideStep === 0;
+    if (guideNext) {
+      var last = guideStep === GUIDE_TOTAL - 1;
+      guideNext.textContent = last ? '完成' : '下一步';
+      guideNext.setAttribute('aria-label', last ? '完成引导' : '下一步');
+    }
+    if (guideStep === 4) {
+      var panelScroll = document.querySelector('.panel-scroll');
+      if (panelScroll) panelScroll.scrollTop = 0;
+    }
+    if (guideContent) guideContent.scrollTop = 0;
+    refreshGuideHighlight();
+    positionGuide();
+  }
+
+  function openGuide(startStep) {
+    if (!guideLayer) return;
+    if (guideOpen) {
+      guideStep = clamp(Math.round(Number(startStep) || 0), 0, GUIDE_TOTAL - 1);
+      renderGuideStep();
+      return;
+    }
+    if (wheelOpen) closeWheel();
+    cancelLongPress();
+    guideOpen = true;
+    guideStep = clamp(Math.round(Number(startStep) || 0), 0, GUIDE_TOTAL - 1);
+    guideLastFocus = document.activeElement;
+    guideLayer.classList.add('open');
+    guideLayer.setAttribute('aria-hidden', 'false');
+    $('app').classList.add('guide-open');
+    guideSpots.innerHTML = '';
+    guideMaskHoles.innerHTML = '';
+    renderGuideStep();
+    window.setTimeout(function () {
+      if (!guideOpen || !guideBubble) return;
+      try { guideBubble.focus({ preventScroll: true }); } catch (err) {}
+    }, 40);
+  }
+
+  function rememberGuideSeen() {
+    guideSeen = true;
+    try { window.localStorage.setItem(GUIDE_KEY, '1'); } catch (err) {}
+  }
+
+  function closeGuide(skipped) {
+    if (!guideOpen) return;
+    guideOpen = false;
+    if (guideLayer) {
+      guideLayer.classList.remove('open');
+      guideLayer.setAttribute('aria-hidden', 'true');
+    }
+    $('app').classList.remove('guide-open');
+    if (guideSpots) guideSpots.innerHTML = '';
+    if (guideMaskHoles) guideMaskHoles.innerHTML = '';
+    guideRects = [];
+    rememberGuideSeen();
+    setGuideReplayButtonReady(true);
+    if (skipped) {
+      showToast('已跳过引导 · 点击顶部「引导」可随时重播');
+    } else {
+      showToast('引导完成 · 可随时点击顶部「再次播放引导」');
+    }
+    var replay = $('guideReplayBtn');
+    if (replay) {
+      try { replay.focus({ preventScroll: true }); } catch (err) {}
+    }
+  }
+
+  function guidePreviousStep() {
+    if (guideStep > 0) {
+      guideStep--;
+      renderGuideStep();
+    }
+  }
+
+  function guideNextStep() {
+    if (guideStep < GUIDE_TOTAL - 1) {
+      guideStep++;
+      renderGuideStep();
+    } else {
+      closeGuide(false);
+    }
+  }
+
+  function maybeAutoOpenGuide() {
+    if (guideOpen || guideSeen || guideAutoTimer) return;
+    guideAutoTimer = window.setTimeout(function () {
+      guideAutoTimer = 0;
+      if (!guideOpen && !guideSeen) openGuide(0);
+    }, 260);
+  }
+
+  if (guidePrev) guidePrev.addEventListener('click', guidePreviousStep);
+  if (guideNext) guideNext.addEventListener('click', guideNextStep);
+  if ($('guideSkip')) $('guideSkip').addEventListener('click', function () { closeGuide(true); });
+  if ($('guideReplayBtn')) $('guideReplayBtn').addEventListener('click', function () { openGuide(0); });
+  window.addEventListener('keydown', function (e) {
+    if (!guideOpen) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeGuide(true);
+      return;
+    }
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      guideNextStep();
+      return;
+    }
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      guidePreviousStep();
+      return;
+    }
+    if (e.key === 'Tab' && guideBubble) {
+      var focusables = [];
+      var buttons = guideBubble.querySelectorAll('button:not([disabled])');
+      for (var i = 0; i < buttons.length; i++) {
+        if (buttons[i].offsetParent !== null) focusables.push(buttons[i]);
+      }
+      if (!focusables.length) return;
+      var first = focusables[0], last = focusables[focusables.length - 1];
+      var active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || active === guideBubble || !guideBubble.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !guideBubble.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', function () {
+      if (guideOpen) positionGuide();
+    });
+  }
+  buildGuideDots();
+  setGuideReplayButtonReady(guideSeen);
 
   // --------------------------------- boot -----------------------------------
   buildOrbitButtons();
@@ -5926,6 +6654,19 @@ window.__bootRainbowApp = function () {
   window.__rainbowDebug = {
     scene: scene, camera: camera,
     getParams: function () { return JSON.parse(JSON.stringify(PARAMS)); },
+    traceProbe: function (rhoDeg, phi) {
+      if (!state) return null;
+      var dir = new THREE.Vector3();
+      skyDirection(dir, rhoDeg * DEG, phi, state.aDir, state.bDir);
+      var tr = state.rainTrace(dir, state._rainScratch);
+      var elev = Math.asin(clamp(dir.y, -1, 1)) * RAD;
+      var az = Math.atan2(dir.x, dir.z);
+      return {
+        rho: rhoDeg, phi: phi, path: tr.path, opacity: tr.opacity, value: tr.value,
+        miss: tr.miss, elev: elev, cloud: state.cloudMask(dir),
+        horizon: state.horizonMask(elev, az), h: state.params.observerHeight
+      };
+    },
     getCamera: function () {
       return {
         orbit: { theta: orbit.theta, phi: orbit.phi, zoom: orbit.zoom, target: orbit.target.toArray() },
@@ -5939,8 +6680,10 @@ window.__bootRainbowApp = function () {
         Dscene: state.Dscene, stats: JSON.parse(JSON.stringify(state.stats)),
         status: JSON.parse(JSON.stringify(state.status)), wheelOpen: wheelOpen, wheelSelection: wheelSelection,
         wheelPage: wheelPage, localMist: state.localMist,
+        guideOpen: guideOpen, guideStep: guideStep, guideSeen: guideSeen,
         altBlend: state.altBlend, rainBaseKm: state.rainBaseKm, rainTopKm: state.rainTopKm,
         rainThickKm: state.rainThickKm, rainRadiusKm: state.rainRadiusKm,
+        visualObserverHeight: visualObserverHeight, visualRainTopHeight: visualRainTopHeight,
         eminPrimary: state.eminPrimary, eminSecondary: state.eminSecondary,
         mistAlphaDeg: state.mistAlphaDeg, mistHalfDeg: state.mistHalfDeg,
         localMistGain: state.localMistGain, mistSceneDist: state.mistSceneDist,
