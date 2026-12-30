@@ -902,6 +902,12 @@ sup,sub{font-size:.72em;line-height:0}
   line-height:1.55;
   color:#91aabc;
 }
+.altitude-trace{
+  border-color:rgba(139,227,209,.22);
+  color:#a9d7d4;
+  font-family:var(--mono);
+  letter-spacing:.01em;
+}
 .ratio-line{
   display:flex;flex-wrap:wrap;
   align-items:baseline;justify-content:space-between;gap:4px 10px;
@@ -1960,7 +1966,8 @@ sup,sub{font-size:.72em;line-height:0}
               <span>e<sub>min</sub> = −h<sub>☉</sub> − α</span>
             </div>
           </div>
-          <div class="scope-note" id="ringCutReason">当前整圆裁剪：—</div>
+            <div class="scope-note" id="ringCutReason">当前整圆裁剪：—</div>
+            <div class="scope-note altitude-trace" id="altitudeTrace">观察者海拔 — · 虹锥顶点 — · 相对雨幕 —</div>
         </article>
 
         <article class="card">
@@ -2485,7 +2492,7 @@ window.__bootRainbowApp = function () {
     {
       key: 'observerHeight', name: '观察者高度', short: '观察高度', min: 0, max: 30, step: 0.1, def: 0,
       accent: '#c4a7ff', fmt: function (v) { return (v === 0 ? '0' : v.toFixed(1)) + ' km'; },
-      hint: '连续改变观察高度 h 与地平线俯角 γ = arccos(R_E/(R_E+h))。不存在 6 km 强制整圆的开关：主/副虹的每个方向都检查“地球遮挡 + 有限雨幕/云层体积 + 云层/地形”。只有视线上、下方向都实际穿过有水滴的体积时，整圆可见比例才会逐步升高；雨幕顶部、底部或水平半径不足会自然截断，并在面板给出原因。把「雨幕顶部高度」提高到观察者之上，可以让更高处重新趋近整圆。' 
+      hint: '连续改变观察高度 h 与地平线俯角 γ = arccos(R_E/(R_E+h))。眼睛、相机和主/副虹锥顶点同步垂直上移；相机保持您的俯仰/偏航与 FOV，不会因升高自动向下转或放大圆环。地面、下方云层与近处雨滴固定在世界中，升高时向下沉。每个方向仍检查地球遮挡、有限雨幕/云层体积与云层/地形；弧段按实际水滴体积逐步补全。' 
     },
     {
       key: 'rainDistance', name: '人眼到雨幕距离 L', short: '雨幕距离', min: 0.05, max: 10, step: 0.05, def: 1,
@@ -2724,8 +2731,8 @@ window.__bootRainbowApp = function () {
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  // Root groups. Eye-view objects live in eyeRig (re-centred on the eye every
-  // update); macro-view objects live in world space around the globe.
+  // Root groups.  Ground / cloud / camera-near rain stay world-fixed; only
+  // the eye-bound sky, bows, and Alexander band follow the observer apex.
   var eyeRig = new THREE.Group();
   scene.add(eyeRig);
   var eyeBowsGroup = new THREE.Group();
@@ -3137,6 +3144,32 @@ window.__bootRainbowApp = function () {
   rainGroup.add(rainPoints);
   rainGroup.add(rainLines);
 
+  // Camera-near rain volume for the eye view.  Unlike the decorative bow-side
+  // speckle above, these droplets are fixed in world space between the cloud
+  // base and rain top; the rising eye therefore sees real near-field parallax
+  // as it moves from near the cloud base toward the rain top.
+  var EYE_RAIN_COUNT = 820;
+  var eyeRainMatPoints = new THREE.PointsMaterial({
+    color: 0xd2eaff, map: dropTex, size: 0.038, sizeAttenuation: true, transparent: true,
+    opacity: 0.30, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending, alphaTest: 0.01
+  });
+  var eyeRainMatLines = new THREE.LineBasicMaterial({
+    color: 0xbce0ff, transparent: true, opacity: 0.075, depthWrite: false,
+    depthTest: true, blending: THREE.AdditiveBlending
+  });
+  var eyeRainPoints = new THREE.Points(new THREE.BufferGeometry(), eyeRainMatPoints);
+  var eyeRainLines = new THREE.LineSegments(new THREE.BufferGeometry(), eyeRainMatLines);
+  eyeRainPoints.frustumCulled = false;
+  eyeRainLines.frustumCulled = false;
+  eyeRainPoints.renderOrder = 4.1;
+  eyeRainLines.renderOrder = 4.1;
+  var eyeRainGroup = new THREE.Group();
+  eyeRainGroup.name = 'near-field-rain-volume';
+  eyeRainGroup.add(eyeRainPoints);
+  eyeRainGroup.add(eyeRainLines);
+  eyeRainGroup.visible = false;
+  scene.add(eyeRainGroup);
+
   // ---------------------------- local mist source ---------------------------
   // A deliberately schematic, programmatic spray/fountain cloud: a soft
   // translucent ellipsoid plus a softly drifting point cloud. Its real
@@ -3273,15 +3306,15 @@ window.__bootRainbowApp = function () {
   eyeRig.add(skyDome);
 
   var cloudSea = new THREE.Mesh(
-    new THREE.CircleGeometry(260, 72),
+    buildCloudDeckGeometry(),
     new THREE.MeshBasicMaterial({
       map: makeCloudSeaTexture(), transparent: true, opacity: 0.58, depthWrite: false,
       depthTest: true, side: THREE.DoubleSide, color: 0xffffff
     })
   );
-  cloudSea.rotation.x = -PI / 2;
-  cloudSea.position.y = -18;
-  cloudSea.renderOrder = 1;
+  cloudSea.rotation.x = 0;
+  cloudSea.position.y = 0;
+  cloudSea.renderOrder = 2.5;
   cloudSea.frustumCulled = false;
   cloudSea.visible = false;
   eyeRig.add(cloudSea);
@@ -3583,9 +3616,10 @@ window.__bootRainbowApp = function () {
     var e2 = new THREE.Vector3(1, 0, 0);
 
     var gammaDeg = Math.acos(clamp(RE_KM / (RE_KM + Math.max(0, P.observerHeight)), -1, 1)) * RAD;
-    var altScene = P.observerHeight <= 10
-      ? Math.max(0, P.observerHeight) * ALT_SCALE
-      : 1.8 + Math.max(0, P.observerHeight - 10) * 0.05;
+    // Eye / cone apex altitude in scene units.  Keep this linear in the
+    // physical observer height: moving from h to h+dh must move the eye,
+    // camera, person and both cone apices by exactly ALT_SCALE*dh.
+    var altScene = Math.max(0, P.observerHeight) * ALT_SCALE;
     var apex = new THREE.Vector3(0, altScene + EYE_HEIGHT, 0);
     var cloudY = CLOUD_Y_BASE + CLOUD_Y_SCALE * P.cloudHeight;
     // Finite rain/cloud volume.  Elevation is measured above the local ground
@@ -3599,9 +3633,8 @@ window.__bootRainbowApp = function () {
       RAIN_RADIUS_THICK_KM * clamp(P.cloudThickness, 0, 1);
     var rainCenterKm = P.rainDistance;
     var rainPresence = P.rainAmount > 0.001 && P.humidity > 0.001 ? 1 : 0;
-    // Continuous opening of the high-altitude framing.  This is deliberately
-    // an exponential approach (not a 6 km switch) and only changes the camera
-    // aim/field of view; the bows themselves are clipped by the rain slab.
+    // Continuous sky darkening with altitude.  This blend no longer touches
+    // camera aim, FOV, the eye/cone apex, or visibility; those are geometric.
     var altBlend = 1 - Math.exp(-Math.pow(Math.max(0, P.observerHeight) / 1.8, 2));
 
     // Broadening budget for the global rain curtain.
@@ -4747,6 +4780,43 @@ window.__bootRainbowApp = function () {
     assignGeometry(rainLines, gl);
     rainGroup.visible = kept > 0 && P.rainAmount > 0.001 && P.humidity > 0.001;
   }
+  function updateEyeRainVolume(d) {
+    var P = d.params;
+    var base = d.rainBaseKm, top = d.rainTopKm;
+    var nearFade = smoothstep(Math.max(0.05, base * 0.35), Math.max(0.08, base + 0.15), P.observerHeight);
+    var show = view === 'eye' && d.rainActive && nearFade > 0.015;
+    eyeRainGroup.visible = show;
+    if (!show) return;
+    var N = EYE_RAIN_COUNT;
+    var pos = new Float32Array(N * 3);
+    var linePos = new Float32Array(N * 6);
+    var rnd = seeded(8429);
+    var target = Math.round(N * (0.30 + 0.70 * clamp(P.humidity, 0, 1)) *
+      (0.38 + 0.62 * clamp(P.rainAmount, 0, 1)) * nearFade);
+    target = Math.max(0, Math.min(N, target));
+    var kept = 0;
+    var p = new THREE.Vector3();
+    for (var i = 0; i < N && kept < target; i++) {
+      // Bias the sample density toward the lower part of the slab, where the
+      // observer is; enough droplets remain above to read the volume's top.
+      var hKm = base + (top - base) * Math.pow(rnd(), 2.05);
+      var rr = 13.0 * Math.sqrt(rnd());
+      var az = rnd() * TAU;
+      p.set(Math.cos(az) * rr, EYE_HEIGHT + ALT_SCALE * hKm, Math.sin(az) * rr);
+      writeDrop(kept, p, pos, linePos, rnd);
+      kept++;
+    }
+    var gp = new THREE.BufferGeometry();
+    gp.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    gp.setDrawRange(0, kept);
+    assignGeometry(eyeRainPoints, gp);
+    var gl = new THREE.BufferGeometry();
+    gl.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+    gl.setDrawRange(0, kept * 2);
+    assignGeometry(eyeRainLines, gl);
+    eyeRainMatPoints.opacity = (0.14 + 0.22 * clamp(P.humidity, 0, 1)) * nearFade;
+    eyeRainMatLines.opacity = (0.05 + 0.08 * clamp(P.humidity, 0, 1)) * nearFade;
+  }
   function writeDrop(i, p, pos, linePos, rnd) {
     pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
     var len = 0.045 + rnd() * 0.08;
@@ -4853,17 +4923,19 @@ window.__bootRainbowApp = function () {
 
   function updateHighAltitude(d) {
     var P = d.params;
-    // The near-ground silhouette sinks into the deck as the observer rises.
-    // Opacity (not a visibility switch) keeps this continuous.
-    terrainMesh.material.opacity = clamp(1 - smoothstep(0.08, 0.88, d.altBlend), 0, 1);
-    terrainMesh.visible = terrainMesh.material.opacity > 0.008;
-    // Background deck fades in continuously; there is no binary high-altitude
-    // mode.  The sky dome/terrain remain the same scene rather than switching.
-    var wet = (P.rainAmount > 0.02 && P.humidity > 0.02) || P.localMist;
-    var hasDeck = P.cloudThickness > 0.02 || wet;
-    var deck = hasDeck ? d.altBlend : 0;
-    cloudSea.visible = deck > 0.004;
-    cloudSea.material.opacity = clamp(deck * (0.28 + 0.30 * P.cloudThickness + 0.20 * P.rainAmount * P.humidity), 0, 0.82);
+    // The old local eyeRig terrain and cloud disc were moved by every update,
+    // so they could not show vertical parallax.  The curved ground cap is now
+    // world-fixed and stays opaque; the lower cloud deck is a world-fixed
+    // spherical cap too, at the cloud-base height.
+    terrainMesh.material.opacity = 1;
+    terrainMesh.visible = true;
+    var wet = (P.rainAmount > 0.02 && P.humidity > 0.02) || P.localMist || P.cloudThickness > 0.12;
+    var deckKm = Math.max(0.25, P.cloudHeight);
+    var deckVis = wet ? smoothstep(deckKm - 0.12, deckKm + 0.42, P.observerHeight) : 0;
+    cloudSea.position.y = EYE_HEIGHT + ALT_SCALE * deckKm;
+    cloudSea.visible = deckVis > 0.006;
+    cloudSea.material.opacity = clamp(deckVis * (0.20 + 0.30 * P.cloudThickness +
+      0.14 * P.rainAmount * P.humidity), 0, 0.70);
   }
 
   // --------------------------- cloud visual update -------------------------
@@ -4945,33 +5017,107 @@ window.__bootRainbowApp = function () {
     }
   }
 
-  function buildTerrainGeometry(d) {
-    var N = 180, rows = 2;
-    var positions = new Float32Array((N + 1) * rows * 3);
-    var colors = new Float32Array((N + 1) * rows * 4);
-    var topCol = [0.030, 0.078, 0.086];
-    var botCol = [0.007, 0.018, 0.024];
-    for (var i = 0; i <= N; i++) {
-      var az = -PI + TAU * i / N;
-      var topElev = (-d.gammaDeg + terrainBumpDeg(az)) * DEG;
-      var botElev = (-d.gammaDeg - 9) * DEG;
-      var ca = Math.cos(az), sa = Math.sin(az);
-      [topElev, botElev].forEach(function (el, row) {
-        var vi = i * rows + row;
-        var ce = Math.cos(el);
-        positions[vi * 3] = sa * ce * TERRAIN_RADIUS;
-        positions[vi * 3 + 1] = Math.sin(el) * TERRAIN_RADIUS;
-        positions[vi * 3 + 2] = ca * ce * TERRAIN_RADIUS;
-        var c = row === 0 ? topCol : botCol;
-        colors[vi * 4] = c[0]; colors[vi * 4 + 1] = c[1]; colors[vi * 4 + 2] = c[2]; colors[vi * 4 + 3] = 1;
-      });
+  function buildCloudDeckGeometry() {
+    // Spherical-cap cloud deck, world-fixed by updateHighAltitude.  A flat
+    // disc always has its horizon at eye level; curving it at the same Earth
+    // radius makes the lower cloud boundary sink as the observer climbs.
+    var R_GROUND = RE_KM * ALT_SCALE;
+    var R_MAX = 280, NA = 96, NR = 26;
+    var positions = new Float32Array((NA + 1) * (NR + 1) * 3);
+    var uvs = new Float32Array((NA + 1) * (NR + 1) * 2);
+    for (var ia = 0; ia <= NA; ia++) {
+      var az = -PI + TAU * ia / NA;
+      var sa = Math.sin(az), ca = Math.cos(az);
+      for (var ir = 0; ir <= NR; ir++) {
+        var rr = R_MAX * Math.pow(ir / NR, 1.35);
+        var sag = R_GROUND - Math.sqrt(Math.max(0, R_GROUND * R_GROUND - rr * rr));
+        var vi = ia * (NR + 1) + ir;
+        var x = sa * rr, z = ca * rr;
+        positions[vi * 3] = x;
+        positions[vi * 3 + 1] = -sag;
+        positions[vi * 3 + 2] = z;
+        uvs[vi * 2] = 0.5 + 0.5 * x / R_MAX;
+        uvs[vi * 2 + 1] = 0.5 + 0.5 * z / R_MAX;
+      }
     }
-    var idx = new Uint16Array(N * 6);
+    var idx = new Uint16Array(NA * NR * 6);
     var ii = 0;
-    for (i = 0; i < N; i++) {
-      var t0 = i * 2, b0 = t0 + 1, t1 = (i + 1) * 2, b1 = t1 + 1;
-      idx[ii++] = t0; idx[ii++] = b0; idx[ii++] = t1;
-      idx[ii++] = t1; idx[ii++] = b0; idx[ii++] = b1;
+    for (ia = 0; ia < NA; ia++) {
+      for (ir = 0; ir < NR; ir++) {
+        var a0 = ia * (NR + 1) + ir;
+        var b0 = a0 + (NR + 1);
+        var a1 = a0 + 1;
+        var b1 = b0 + 1;
+        idx[ii++] = a0; idx[ii++] = b0; idx[ii++] = a1;
+        idx[ii++] = a1; idx[ii++] = b0; idx[ii++] = b1;
+      }
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    return g;
+  }
+
+  function buildTerrainGeometry(d) {
+    // A world-fixed curved ground cap.  Its radius is the same scale factor as
+    // ALT_SCALE, so the limb from an eye at altitude h has the exact
+    // acos(R_E/(R_E+h)) depression.  Camera translation is therefore real
+    // parallax against the ground rather than a moving backdrop.
+    var R_GROUND = RE_KM * ALT_SCALE;
+    var R_MAX = 320;
+    var NA = 160, NR = 36;
+    var positions = new Float32Array((NA + 1) * (NR + 1) * 3);
+    var colors = new Float32Array((NA + 1) * (NR + 1) * 4);
+    var groundColA = [0.082, 0.140, 0.134];
+    var groundColB = [0.260, 0.330, 0.275];
+    var groundColC = [0.048, 0.086, 0.092];
+    for (var ia = 0; ia <= NA; ia++) {
+      var az = -PI + TAU * ia / NA;
+      var ca = Math.cos(az), sa = Math.sin(az);
+      for (var ir = 0; ir <= NR; ir++) {
+        var rr = R_MAX * Math.pow(ir / NR, 1.35);
+        var disc = R_GROUND * R_GROUND - rr * rr;
+        var sag = R_GROUND - Math.sqrt(Math.max(0, disc));
+        var vi = ia * (NR + 1) + ir;
+        var x = sa * rr, z = ca * rr;
+        positions[vi * 3] = x;
+        positions[vi * 3 + 1] = EYE_HEIGHT - sag;
+        positions[vi * 3 + 2] = z;
+        // Broad procedural fields / ridges give nearby ground visible
+        // parallax as the camera climbs.  The shading stays deliberately dark
+        // so the coloured bows remain the high-contrast element.
+        var field = 0.5 + 0.25 * Math.sin(az * 5.0 + rr * 0.052) +
+          0.17 * Math.sin(az * 11.0 - rr * 0.13 + 1.7) +
+          0.08 * Math.sin(az * 17.0 + rr * 0.23);
+        field = clamp(field, 0, 1);
+        var contour = 0.5 + 0.5 * Math.sin(rr * 2.25 + Math.sin(az * 5.0) * 1.05 +
+          Math.sin(rr * 0.45 + az * 2.0) * 1.35);
+        field *= 0.54 + 0.55 * contour;
+        var farFade = 1 - 0.38 * smoothstep(70, 320, rr);
+        var cr = lerp(groundColC[0], groundColA[0], field);
+        var cg = lerp(groundColC[1], groundColA[1], field);
+        var cb = lerp(groundColC[2], groundColA[2], field);
+        cr = lerp(cr, groundColB[0] * 0.55, field * 0.34);
+        cg = lerp(cg, groundColB[1] * 0.55, field * 0.34);
+        cb = lerp(cb, groundColB[2] * 0.55, field * 0.34);
+        colors[vi * 4] = cr * farFade;
+        colors[vi * 4 + 1] = cg * farFade;
+        colors[vi * 4 + 2] = cb * farFade;
+        colors[vi * 4 + 3] = 1;
+      }
+    }
+    var idx = new Uint16Array(NA * NR * 6);
+    var ii = 0;
+    for (ia = 0; ia < NA; ia++) {
+      for (ir = 0; ir < NR; ir++) {
+        var a0 = ia * (NR + 1) + ir;
+        var b0 = a0 + (NR + 1);
+        var a1 = a0 + 1;
+        var b1 = b0 + 1;
+        idx[ii++] = a0; idx[ii++] = b0; idx[ii++] = a1;
+        idx[ii++] = a1; idx[ii++] = b0; idx[ii++] = b1;
+      }
     }
     var g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -5067,24 +5213,19 @@ window.__bootRainbowApp = function () {
     if (view === 'eye') {
       camera.position.copy(state.apex);
       var yaw = eyeLook.yaw * DEG;
-      var blend = clamp(state.altBlend || 0, 0, 1);
-      // Continuous high-altitude framing: centre on the anti-solar point and
-      // widen the field smoothly toward the secondary ring.  No discrete 6 km
-      // branch; the bows themselves are governed by the rain-volume mask.
-      var targetHalf = (BOW_DATA[2].maxRho + 6) * DEG;
-      var fitTan = Math.tan(targetHalf) / Math.max(0.3, Math.min(1, aspect));
-      var fitFov = Math.max(eyeFovFor(aspect), 2 * Math.atan(fitTan) * RAD);
-      var normalPitch = eyeLook.pitch * DEG;
-      var highPitch = clamp((-state.sunEl + (eyeLook.pitch - 14)) * DEG, -82 * DEG, 78 * DEG);
-      var pitch = clamp(lerp(normalPitch, highPitch, blend), -82 * DEG, 78 * DEG);
-      var fovBase = lerp(eyeFovFor(aspect), fitFov, blend);
+      // The attitude is observer-controlled only.  Altitude must not swing the
+      // camera down to the anti-solar point or inflate the FOV to keep the
+      // ring centred on screen.  The anti-solar azimuth stays fixed (yaw 0);
+      // the anti-solar elevation stays -sunEl; the horizon then sinks naturally
+      // while the world-fixed ground and rain layers pass downward.
+      var pitch = clamp(eyeLook.pitch * DEG, -82 * DEG, 78 * DEG);
       var cp = Math.cos(pitch);
       camera.lookAt(
         state.apex.x + Math.sin(yaw) * cp,
         state.apex.y + Math.sin(pitch),
         state.apex.z + Math.cos(yaw) * cp
       );
-      camera.fov = clamp(fovBase / eyeLook.zoom, 24, 165);
+      camera.fov = clamp(eyeFovFor(aspect) / eyeLook.zoom, 24, 165);
     } else {
       // Auto-fit larger rain curtains / higher observers: scene distances are
       // schematic, so the camera gently pulls back as D or the apex grows.
@@ -5369,6 +5510,16 @@ window.__bootRainbowApp = function () {
     setText('ringCutReason', localOnly
       ? '当前为局部水雾模式；全局雨幕未启用，整圆裁剪针对全局双虹。'
       : '当前整圆裁剪：主虹 ' + cutShort(d.stats[1]) + '；副虹 ' + cutShort(d.stats[2]) + '。');
+    var hObs = P.observerHeight;
+    var relBase = hObs - d.rainBaseKm;
+    var relTop = hObs - d.rainTopKm;
+    var rainZone = hObs < d.rainBaseKm - 1e-6 ? '雨幕下方' :
+      (hObs > d.rainTopKm + 1e-6 ? '雨幕上方' : '雨幕内部');
+    setText('altitudeTrace',
+      '观察者海拔 ' + hObs.toFixed(2) + ' km · 虹锥顶点世界 y ' + d.apex.y.toFixed(3) +
+      '（Δy_scene ' + d.altScene.toFixed(3) + '）· 相对雨幕：底 ' +
+      (relBase >= 0 ? '+' : '') + relBase.toFixed(2) + ' km / 顶 ' +
+      (relTop >= 0 ? '+' : '') + relTop.toFixed(2) + ' km · ' + rainZone);
     setText('legendPct', localOnly
       ? '主虹 ' + lStat1.tag + ' · 副虹 ' + lStat2.tag
       : '主虹 ' + pStat.tag + ' · 副虹 ' + sStat.tag);
@@ -5528,12 +5679,18 @@ window.__bootRainbowApp = function () {
   function updateAll() {
     var d = computeDerived();
     state = d;
-    eyeRig.position.copy(d.apex);
+    // World-fixed environment, observer-bound optics.  The eye/cones move with
+    // the observer; terrain and the camera-near rain volume stay on the ground.
+    eyeRig.position.set(0, 0, 0);
+    eyeBowsGroup.position.copy(d.apex);
+    alexEyeMesh.position.copy(d.apex);
+    skyDome.position.copy(d.apex);
     macroBowsGroup.position.copy(d.apex);
     updateSkyUniforms(d);
     updateSun(d);
     updateClouds(d);
     updateRain(d);
+    updateEyeRainVolume(d);
     updateTerrain(d);
     updateMist(d);
     updateHighAltitude(d);
@@ -6734,6 +6891,11 @@ window.__bootRainbowApp = function () {
     getState: function () {
       return state ? {
         view: view, sunEl: state.sunEl, gammaDeg: state.gammaDeg, sigma: state.sigma,
+        altScene: state.altScene, apex: state.apex.toArray(), cameraPosition: camera.position.toArray(),
+        cameraFov: camera.fov, eyeBowApex: eyeBowsGroup.position.toArray(),
+        macroApex: macroBowsGroup.position.toArray(), personY: personGroup.position.y,
+        nearRainVisible: eyeRainGroup.visible, nearRainCount: eyeRainPoints.geometry.drawRange.count,
+        cloudSeaY: cloudSea.position.y, cloudSeaVisible: cloudSea.visible,
         totalGain: state.totalGain, renderGain: state.renderGain,
         cloudTrans: state.cloudTrans, dustTrans: state.dustTrans,
         dustSunTrans: state.dustSunTrans, dustBetaKm: state.dustBetaKm,
