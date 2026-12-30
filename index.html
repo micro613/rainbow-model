@@ -4714,6 +4714,9 @@ window.__bootRainbowApp = function () {
   function updateAlexander(d) {
     assignGeometry(alexEyeMesh, buildAlexanderGeometry(d, 'eye', 0));
     assignGeometry(alexMacroMesh, buildAlexanderGeometry(d, 'ring', d.D_arc));
+    // The dark band is an accessory to a lit rain curtain.  With no rain or
+    // mist it must not survive as a faint baked-looking pair of ghost arcs.
+    alexEyeMesh.visible = d.renderGain > 0.0005;
   }
 
   function updateBowGeometry(d) {
