@@ -567,6 +567,8 @@ sup,sub{font-size:.72em;line-height:0}
 }
 .formula.soft{border-left-color:rgba(255,209,138,.42);color:#c3d6e3}
 .formula + .formula{margin-top:-2px}
+.dust-law{margin-top:8px;margin-bottom:4px;font-size:12.5px}
+.dust-law-note{margin:0 0 7px;padding:0 2px;color:#89a9bd;overflow-wrap:anywhere}
 .probe-head{
   display:flex;align-items:center;justify-content:space-between;gap:8px;
   margin-top:8px;
@@ -1980,7 +1982,7 @@ sup,sub{font-size:.72em;line-height:0}
               <div class="meter cloud"><i id="mCloud"></i></div>
             </div>
             <div class="factor">
-              <div class="f-head"><span>灰尘透射</span><b id="fDust">1.00</b></div>
+              <div class="f-head"><span>灰尘透射 T<sub>d</sub>（参考）</span><b id="fDust">1.00</b></div>
               <div class="meter dust"><i id="mDust"></i></div>
             </div>
             <div class="factor">
@@ -2000,6 +2002,8 @@ sup,sub{font-size:.72em;line-height:0}
               <div class="meter"><i id="mSunDiam"></i></div>
             </div>
           </div>
+          <div class="formula soft dust-law" id="dustLaw">T<sub>d</sub> = exp(−τ<sub>d</sub>)，τ<sub>d</sub> = β<sub>d</sub>(L<sub>☉</sub> + L<sub>ref</sub>)</div>
+          <div class="tiny dust-law-note" id="dustLawNote">β<sub>d</sub> = 0.000 km⁻¹ · L<sub>☉</sub> + L<sub>ref</sub> = 0.00 km · 逐条视线另积分 L<sub>obs</sub></div>
           <div class="param-chips" id="paramChips"></div>
           <div class="tiny scale-note" id="scaleNote">L 只缩放虹的物理半径 R<sub>bow</sub>，不改变视角；宏观场景采用示意尺度，角度与遮挡关系按模型计算。</div>
           <div class="ratio-line">
@@ -2074,7 +2078,7 @@ sup,sub{font-size:.72em;line-height:0}
               <strong id="brightRatio">—</strong>
             </div>
             <div class="mist-field">
-              <small>副虹灰尘额外透过因子</small>
+              <small>副虹灰尘额外对比因子</small>
               <strong id="dustExtra">—</strong>
             </div>
             <div class="mist-field">
@@ -2451,7 +2455,7 @@ window.__bootRainbowApp = function () {
     {
       key: 'dust', name: '灰尘 / 气溶胶消光', short: '灰尘消光', min: 0, max: 1, step: 0.01, def: 0,
       accent: '#d3b38f', fmt: function (v) { return Math.round(v * 100) + '%'; },
-      hint: '灰尘同时消光并产生背景散射：霓虹变暗、发灰、对比度下降；副虹因双反射更脆弱，消光速度约为主虹的 2.4 倍，会先被背景淹没。初始为 0（无灰尘）。'
+      hint: '灰尘按比尔–朗伯定律消光：T_d = exp(−τ_d)，τ_d = β_d L_d。灰尘值 0–1 映射到 β_d = 0–0.13 km⁻¹；太阳斜程用 1.2 km 气溶胶标高，观察者→雨滴光程按每条实际视线积分。灰尘还会抬高背景发灰；副虹因固有双反射更脆弱，对比度下降约为主虹的 2.4 倍。初始为 0（无灰尘）。'
     },
     {
       key: 'humidity', name: '空气湿度 / 水滴密度', short: '空气湿度', min: 0, max: 1, step: 0.01, def: 0.6,
@@ -2612,10 +2616,16 @@ window.__bootRainbowApp = function () {
   var BOW_EYE_EXPOSURE = 1.9;
   var BOW_SECONDARY_SIGMA_BOOST = 1.12;   // slightly broader, softer colour band
   var BOW_SECONDARY_WHITE_MIX = 0.08;      // extra desaturation relative to primary
-  // Extra extinction exponent applied only to the secondary.  The primary
-  // dust exponent is 3.0; the secondary's total exponent is 3.0 + 4.2 = 7.2,
-  // i.e. its contrast falls about 2.4x faster.
-  var BOW_SECONDARY_DUST_EXTRA = 4.2;
+  // Beer-Lambert dust extinction.  The slider value 0..1 maps linearly to an
+  // aerosol extinction coefficient beta_ext = 0.13 * dust per km.  The solar
+  // leg uses a plane-parallel aerosol layer of scale height 1.2 km; the
+  // observer->droplet leg is integrated from the actual rain-ray path.
+  var DUST_BETA_MAX_KM = 0.13;       // km^-1 at dust = 1
+  var DUST_SCALE_HEIGHT_KM = 1.20;   // aerosol scale height for the solar leg
+  // The secondary is intrinsically fainter.  Its extra dust-driven contrast
+  // fragility scales with the common dust optical depth, not an independent
+  // empirical exponent: total exponent = (1 + 1.4) * tau_d = 2.4 * tau_d.
+  var BOW_SECONDARY_DUST_CONTRAST = 1.4;
   var BOW_SECONDARY_DROP_LOSS = 0.75;      // max extra loss at tiny drop radii
   var BOW_SMALL_DROP_MIN = 20, BOW_SMALL_DROP_MAX = 150;
   var LOCAL_ARC_GAIN = 1.9;                 // shared visual exposure for local short arcs
@@ -3610,7 +3620,21 @@ window.__bootRainbowApp = function () {
     var cloudOcclusion = clamp(0.82 * smoothstep(0.10, 0.95, P.cloudThickness), 0, 0.94);
     var cloudBlock = smoothstep(0.28, 0.95, P.cloudThickness);
     var cloudTrans = Math.exp(-3.6 * cloudBlock);
-    var dustTrans = Math.exp(-3.0 * P.dust);
+    // Beer-Lambert: T_d = exp(-integral(beta_ext ds)).  dust is a 0..1
+    // extinction control; beta_ext = 0.13 * dust per km.  Sunlight crosses a
+    // plane-parallel aerosol layer (scale height 1.2 km), while each rendered
+    // observer->droplet path gets its own optical depth in rainTrace below.
+    var dustBetaKm = DUST_BETA_MAX_KM * clamp(P.dust, 0, 1);
+    var dustSunSine = Math.max(0.06, Math.sin(Math.max(0, P.sunEl) * DEG));
+    var dustSunPathKm = DUST_SCALE_HEIGHT_KM / dustSunSine;
+    // Reference outgoing path for the panel: twice the slab thickness is a
+    // representative oblique path through the curtain (default 20 km).  The
+    // actual rendered paths are integrated individually below.
+    var dustRefPathKm = Math.max(1.0, 2.0 * rainThickKm);
+    var dustSunTau = dustBetaKm * dustSunPathKm;
+    var dustRefTau = dustSunTau + dustBetaKm * dustRefPathKm;
+    var dustSunTrans = Math.exp(-dustSunTau);
+    var dustTrans = Math.exp(-dustRefTau); // reference total for the panel
     // Cloud thickness and base height both enter the droplet supply: very thin
     // clouds supply less moisture, and low clouds lose a little more (they are
     // warmer / less efficient rain sources in this stylised model).
@@ -3619,14 +3643,18 @@ window.__bootRainbowApp = function () {
     var humidityGain = P.humidity <= 0.001 ? 0 : Math.pow(P.humidity / 0.6, 0.72);
     var sunDiskNorm = 1 - 0.15 * P.sunDiam;
     var rainScale = clamp(P.rainAmount, 0, 1);
-    var rawGain = humidityGain * supply * cloudTrans * dustTrans * P.sunIntensity * sunDiskNorm * rainScale;
-    var totalGain = P.rainDistance <= 0.0001 || P.rainAmount <= 0.0001 ? 0 : Math.min(2.6, rawGain);
+    var baseGain = humidityGain * supply * cloudTrans * P.sunIntensity * sunDiskNorm * rainScale;
+    // totalGain is the reference brightness along L_ref (used by the panel and
+    // status thresholds).  renderGain carries only the incoming solar dust
+    // leg; the outgoing leg is multiplied per ray by rainTrace's dustTrans.
+    var totalGain = P.rainDistance <= 0.0001 || P.rainAmount <= 0.0001 ? 0 : Math.min(2.6, baseGain * dustTrans);
+    var renderGain = P.rainDistance <= 0.0001 || P.rainAmount <= 0.0001 ? 0 : Math.min(2.6, baseGain * dustSunTrans);
     // Continuous medium factors that enter the directional visibility V.
     // They are 1 in the clean, nominal case and fade smoothly when the droplet
     // supply or visibility (dust / thick cloud extinction) is poor.
     var rainWaterFactor = smoothstep(0.02, 0.35, clamp(P.humidity, 0, 1)) *
       smoothstep(0.02, 0.35, clamp(P.rainAmount, 0, 1));
-    var rainExtinction = smoothstep(0.02, 0.55, clamp(dustTrans * cloudTrans, 0, 1));
+    var rainExtinction = smoothstep(0.02, 0.55, clamp(cloudTrans, 0, 1));
 
     // Schematic distance mapping (angles remain exact):
     //   L = 50 m -> 1.40, L = 1 km -> 4.39, L = 10 km -> 7.39 scene units.
@@ -3670,15 +3698,22 @@ window.__bootRainbowApp = function () {
     var localSmallDropStress = 1 - smoothstep(BOW_SMALL_DROP_MIN, BOW_SMALL_DROP_MAX, P.mistDropRadius);
     var localWhiteMix = clamp(0.42 * P.dust + 0.03 + 0.18 * localSmallDropStress, 0, 0.72);
     var localDayFactor = 0.55 + 0.45 * smoothstep(-5, 15, h);
-    var localMistGain = localMist ? Math.min(2.6, mistSupply * cloudTrans * dustTrans * P.sunIntensity * sunDiskNorm * localDayFactor * 0.96) : 0;
-    // Differential extinction/contrast budget for the secondary. The primary
-    // already carries dustTrans = exp(-3.0*dust) in totalGain; the secondary
-    // carries exp(-(3.0+4.2)*dust), so its contrast falls about 2.4x faster.
-    var secondaryDustFactor = Math.exp(-BOW_SECONDARY_DUST_EXTRA * P.dust);
+    // The local mist sits at its own physical distance (usually tens to a few
+    // hundred metres), so its outgoing dust leg is integrated over L_mist and
+    // is naturally much shorter than the global rain curtain's path.
+    var localDustOutTau = dustBetaKm * Math.max(0.001, P.mistDistance);
+    var localDustTau = dustSunTau + localDustOutTau;
+    var localDustTrans = dustSunTrans * Math.exp(-localDustOutTau);
+    var localMistGain = localMist ? Math.min(2.6, mistSupply * cloudTrans * localDustTrans * P.sunIntensity * sunDiskNorm * localDayFactor * 0.96) : 0;
+    // The secondary is intrinsically fainter (0.15) and its extra contrast
+    // loss scales with the same Beer-Lambert optical depth as the primary.
+    // Total exponent = (1 + 1.4) * tau_d = 2.4 * tau_d.
+    var secondaryDustFactor = Math.exp(-BOW_SECONDARY_DUST_CONTRAST * dustRefTau);
+    var secondaryLocalDustFactor = Math.exp(-BOW_SECONDARY_DUST_CONTRAST * localDustTau);
     var secondaryDropFactorGlobal = 1 - BOW_SECONDARY_DROP_LOSS * Math.pow(smallDropStress, 1.05);
     var secondaryDropFactorLocal = 1 - BOW_SECONDARY_DROP_LOSS * Math.pow(localSmallDropStress, 1.05);
     var secondaryGlobalFactor = secondaryDustFactor * secondaryDropFactorGlobal;
-    var secondaryLocalFactor = secondaryDustFactor * secondaryDropFactorLocal;
+    var secondaryLocalFactor = secondaryLocalDustFactor * secondaryDropFactorLocal;
     // In the non-rain demonstration, let the macro rainbow cones/rings be
     // drawn at the local mist's schematic distance so the mist visibly sits on
     // the cone instead of floating inside a much larger global rain curtain.
@@ -3698,11 +3733,16 @@ window.__bootRainbowApp = function () {
       sigmaDiff: sigmaDiff, sigmaSun: sigmaSun, sigma: sigma, whiteMix: whiteMix,
       smallDropStress: smallDropStress, localSmallDropStress: localSmallDropStress,
       cloudScale: cloudScale, cloudOcclusion: cloudOcclusion, cloudBlock: cloudBlock,
-      cloudTrans: cloudTrans, dustTrans: dustTrans, supply: supply, humidityGain: humidityGain,
-      totalGain: totalGain, Dscene: Dscene, D_eff: D_eff, D_arc: D_arc, sunDist: sunDist, sunPos: sunPos,
+      cloudTrans: cloudTrans, dustTrans: dustTrans, dustSunTrans: dustSunTrans,
+      dustBetaKm: dustBetaKm, dustSunPathKm: dustSunPathKm, dustSunTau: dustSunTau,
+      dustRefPathKm: dustRefPathKm, dustRefTau: dustRefTau,
+      localDustOutTau: localDustOutTau, localDustTau: localDustTau, localDustTrans: localDustTrans,
+      supply: supply, humidityGain: humidityGain,
+      totalGain: totalGain, renderGain: renderGain, Dscene: Dscene, D_eff: D_eff, D_arc: D_arc, sunDist: sunDist, sunPos: sunPos,
       sunCloudFade: sunCloudFade, sunCloudScale: sunCloudScale, sunCloudPos: sunCloudPos,
       sunCloudOcclusion: sunCloudOcclusion,
-      secondaryDustFactor: secondaryDustFactor, secondaryDropFactorGlobal: secondaryDropFactorGlobal,
+      secondaryDustFactor: secondaryDustFactor, secondaryLocalDustFactor: secondaryLocalDustFactor,
+      secondaryDropFactorGlobal: secondaryDropFactorGlobal,
       secondaryDropFactorLocal: secondaryDropFactorLocal, secondaryGlobalFactor: secondaryGlobalFactor,
       secondaryLocalFactor: secondaryLocalFactor,
       localMist: localMist, mistDir: mistDir, mistHalfRad: mistHalfRad, mistHalfDeg: mistHalfDeg,
@@ -3783,7 +3823,7 @@ window.__bootRainbowApp = function () {
     // in km along the sightline, starting at the observer.  The Earth sphere is
     // tangent to the local ground plane; the observer sits h km above it.
     var rainScratch = {
-      value: 0, path: 0, opacity: 0, miss: MISS_NONE,
+      value: 0, path: 0, opacity: 0, meanT: 0, dustTau: 0, dustTrans: 1, miss: MISS_NONE,
       earthBlocked: false, entered: false
     };
     d._rainScratch = rainScratch;
@@ -3792,6 +3832,9 @@ window.__bootRainbowApp = function () {
       out.value = 0;
       out.path = 0;
       out.opacity = 0;
+      out.meanT = 0;
+      out.dustTau = 0;
+      out.dustTrans = 1;
       out.miss = MISS_NONE;
       out.earthBlocked = false;
       out.entered = false;
@@ -3891,7 +3934,7 @@ window.__bootRainbowApp = function () {
       var edgeZ = Math.min(RAIN_EDGE_KM, Math.max(0.02, (top - base) * 0.25));
       var edgeR = Math.max(0.02, radius * RAIN_RADIUS_EDGE);
       var n = Math.max(10, Math.min(24, Math.ceil((t1 - t0) / 0.5)));
-      var sum = 0;
+      var sum = 0, sumT = 0;
       for (var j = 0; j < n; j++) {
         var t = t0 + (j + 0.5) * (t1 - t0) / n;
         var yy = obsH + dy * t;
@@ -3900,17 +3943,26 @@ window.__bootRainbowApp = function () {
           (1 - smoothstep(top - edgeZ, top, yy));
         var rr = Math.sqrt(xx * xx + (zz - cz) * (zz - cz));
         var sr = 1 - smoothstep(radius - edgeR, radius, rr);
-        sum += sz * sr * ((t1 - t0) / n);
+        var dlen = (t1 - t0) / n;
+        var wContribution = sz * sr * dlen;
+        sum += wContribution;
+        sumT += t * wContribution;
       }
       out.path = sum;
+      out.meanT = sum > 1e-12 ? sumT / sum : (t0 + t1) / 2;
+      out.dustTau = dustBetaKm * out.meanT;
+      out.dustTrans = Math.exp(-out.dustTau);
       out.opacity = 1 - Math.exp(-sum / RAIN_OPTICAL_TAU);
       // Beer-Lambert opacity along the sampled sightlines, multiplied by
       // droplet supply and extinction.  The final smoothstep is a per-ray
       // visibility ramp: very short/attenuated paths contribute zero, longer
       // paths fade in continuously.  It is not a whole-ring switch; the arc
       // length grows direction by direction as rain volume supports it.
-      var mediumV = out.opacity * rainWaterFactor * rainExtinction;
-      out.value = clamp(smoothstep(0.55, 1.0, mediumV), 0, 1);
+      // The smooth ramp decides whether the rain volume geometrically
+      // contributes.  Dust is Beer-Lambert attenuation applied afterwards, so
+      // it dims a supported arc instead of misclassifying it as missing rain.
+      var geometricV = out.opacity * rainWaterFactor * rainExtinction;
+      out.value = clamp(smoothstep(0.55, 1.0, geometricV) * out.dustTrans, 0, 1);
 
       if (out.value < 0.02) {
         // A short path or a low-density ray is still a smooth fade, but give
@@ -3965,14 +4017,14 @@ window.__bootRainbowApp = function () {
       ratioBase: BOW_GAIN[2],
       ratioNow: BOW_GAIN[2] * secondaryGlobalFactor,
       dustFactor: secondaryDustFactor,
-      dustSpeed: 1 + BOW_SECONDARY_DUST_EXTRA / 3.0,
+      dustSpeed: 1 + BOW_SECONDARY_DUST_CONTRAST,
       dropFactor: secondaryDropFactorGlobal,
       localPrimary: localMistGain,
       localSecondary: localMistGain * BOW_GAIN[2] * secondaryLocalFactor,
       localDecayPrimary: localMistGain,
       localDecaySecondary: localMistGain * secondaryLocalFactor,
       localRatioNow: BOW_GAIN[2] * secondaryLocalFactor,
-      localDustFactor: secondaryDustFactor,
+      localDustFactor: secondaryLocalDustFactor,
       localDropFactor: secondaryDropFactorLocal
     };
     return d;
@@ -4596,7 +4648,7 @@ window.__bootRainbowApp = function () {
         // No hard sun-elevation switch for the global bows: at altitude the
         // below-horizon half of the cone can still be lit through rain.
         b.eyeMat.uniforms.uGain.value =
-          BOW_EYE_EXPOSURE * d.totalGain * BOW_GAIN[k] * (k === 2 ? d.secondaryGlobalFactor : 1);
+          BOW_EYE_EXPOSURE * d.renderGain * BOW_GAIN[k] * (k === 2 ? d.secondaryGlobalFactor : 1);
         var sunOn = d.sunEl < BOW_DATA[k].maxRho;
         var localPhysicalGain = d.localMistGain * BOW_GAIN[k] *
           (k === 2 ? d.secondaryLocalFactor : 1);
@@ -4628,7 +4680,7 @@ window.__bootRainbowApp = function () {
           earthClip: true, distance: d.D_arc
         }));
         var secondaryFactor = k === 2 ? d.secondaryGlobalFactor : 1;
-        b.ringBrightMat.uniforms.uGain.value = d.totalGain * BOW_GAIN[k] * secondaryFactor * 0.86;
+        b.ringBrightMat.uniforms.uGain.value = d.renderGain * BOW_GAIN[k] * secondaryFactor * 0.86;
         // Local-mist highlight: spectral patch + a mint outline. This is a
         // geometric intersection highlight, so it stays visible even when the
         // global rain curtain is off. It is still clipped to above-horizon sky.
@@ -5342,6 +5394,11 @@ window.__bootRainbowApp = function () {
     // brightness / transmission factors
     setText('fCloud', d.cloudTrans.toFixed(2));
     setText('fDust', d.dustTrans.toFixed(2));
+    if ($('dustLawNote')) {
+      setText('dustLawNote',
+        'βd = ' + d.dustBetaKm.toFixed(3) + ' km⁻¹ · L☉ + Lref = ' +
+        (d.dustSunPathKm + d.dustRefPathKm).toFixed(2) + ' km · 逐条视线另积分 Lobs');
+    }
     setText('fSupply', d.supply.toFixed(2));
     setText('fSun', P.sunIntensity.toFixed(2) + '×');
     setText('fTotal', d.totalGain.toFixed(2));
@@ -5362,7 +5419,7 @@ window.__bootRainbowApp = function () {
     var bDP = brightLocal ? d.brightness.localDecayPrimary : d.brightness.decayPrimary;
     var bDS = brightLocal ? d.brightness.localDecaySecondary : d.brightness.decaySecondary;
     var bRatio = brightLocal ? d.brightness.localRatioNow : d.brightness.ratioNow;
-    var bDust = d.brightness.dustFactor;
+    var bDust = brightLocal ? d.brightness.localDustFactor : d.brightness.dustFactor;
     var bDrop = brightLocal ? d.brightness.localDropFactor : d.brightness.dropFactor;
     setText('brightPrimary', bP.toFixed(2));
     setText('brightSecondary', bS.toFixed(3));
@@ -6663,6 +6720,7 @@ window.__bootRainbowApp = function () {
       var az = Math.atan2(dir.x, dir.z);
       return {
         rho: rhoDeg, phi: phi, path: tr.path, opacity: tr.opacity, value: tr.value,
+        meanT: tr.meanT, dustTau: tr.dustTau, dustTrans: tr.dustTrans,
         miss: tr.miss, elev: elev, cloud: state.cloudMask(dir),
         horizon: state.horizonMask(elev, az), h: state.params.observerHeight
       };
@@ -6676,7 +6734,12 @@ window.__bootRainbowApp = function () {
     getState: function () {
       return state ? {
         view: view, sunEl: state.sunEl, gammaDeg: state.gammaDeg, sigma: state.sigma,
-        totalGain: state.totalGain, cloudTrans: state.cloudTrans, dustTrans: state.dustTrans,
+        totalGain: state.totalGain, renderGain: state.renderGain,
+        cloudTrans: state.cloudTrans, dustTrans: state.dustTrans,
+        dustSunTrans: state.dustSunTrans, dustBetaKm: state.dustBetaKm,
+        dustSunPathKm: state.dustSunPathKm, dustRefPathKm: state.dustRefPathKm,
+        dustSunTau: state.dustSunTau, dustRefTau: state.dustRefTau,
+        localDustTau: state.localDustTau, localDustTrans: state.localDustTrans,
         Dscene: state.Dscene, stats: JSON.parse(JSON.stringify(state.stats)),
         status: JSON.parse(JSON.stringify(state.status)), wheelOpen: wheelOpen, wheelSelection: wheelSelection,
         wheelPage: wheelPage, localMist: state.localMist,
