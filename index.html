@@ -2492,7 +2492,7 @@ window.__bootRainbowApp = function () {
     {
       key: 'observerHeight', name: '观察者高度', short: '观察高度', min: 0, max: 30, step: 0.1, def: 0,
       accent: '#c4a7ff', fmt: function (v) { return (v === 0 ? '0' : v.toFixed(1)) + ' km'; },
-      hint: '连续改变观察高度 h 与地平线俯角 γ = arccos(R_E/(R_E+h))。眼睛、相机和主/副虹锥顶点同步垂直上移；相机保持您的俯仰/偏航与 FOV，不会因升高自动向下转或放大圆环。地面、下方云层与近处雨滴固定在世界中，升高时向下沉。每个方向仍检查地球遮挡、有限雨幕/云层体积与云层/地形；弧段按实际水滴体积逐步补全。' 
+      hint: '连续改变观察高度 h 与地平线俯角 γ = arccos(R_E/(R_E+h))。眼睛、相机和主/副虹锥顶点同步垂直上移；相机保持您的俯仰/偏航与 FOV，不会因升高自动向下转或放大圆环。地面、下方云层与近处雨滴固定在世界中，升高时向下沉。每个方向仍检查地球遮挡、有限雨幕/云层体积与云层/地形；低空向下的弱视线还受散射光程/对比度限制，整圆不会在云底上方几百米就闭合，通常到约 6–10 km 才接近完成。' 
     },
     {
       key: 'rainDistance', name: '人眼到雨幕距离 L', short: '雨幕距离', min: 0.05, max: 10, step: 0.05, def: 1,
@@ -3347,6 +3347,47 @@ window.__bootRainbowApp = function () {
   terrainMesh.renderOrder = 2;
   eyeRig.add(terrainMesh);
 
+  // World-fixed distant landmarks.  A smooth shaded ground has too few
+  // high-contrast anchors to read a sub-degree horizon drop; these low-poly
+  // peaks provide clear reference silhouettes that sink with the terrain as
+  // the observer climbs.
+  (function addGroundLandmarks() {
+    var R_GROUND = RE_KM * ALT_SCALE;
+    function groundAt(r) {
+      return EYE_HEIGHT - (R_GROUND - Math.sqrt(Math.max(0, R_GROUND * R_GROUND - r * r)));
+    }
+    var peaks = [
+      { az: -1.20, r: 48, h: 1.25, w: 11 },
+      { az: -1.05, r: 43, h: 1.12, w: 9 },
+      { az: -0.90, r: 62, h: 1.52, w: 13 },
+      { az: -0.72, r: 54, h: 0.98, w: 10 },
+      { az: -0.48, r: 68, h: 1.10, w: 12 },
+      { az: 0.48, r: 66, h: 1.02, w: 12 },
+      { az: 0.70, r: 52, h: 1.08, w: 10 },
+      { az: 0.89, r: 60, h: 1.45, w: 12 },
+      { az: 1.07, r: 44, h: 1.20, w: 9 },
+      { az: 1.21, r: 50, h: 1.30, w: 11 }
+    ];
+    var geo = new THREE.ConeGeometry(1, 1, 7, 2);
+    geo.translate(0, 0.5, 0);
+    var mat = new THREE.MeshBasicMaterial({ color: 0x18373a });
+    var land = new THREE.InstancedMesh(geo, mat, peaks.length);
+    var dummy = new THREE.Object3D();
+    for (var i = 0; i < peaks.length; i++) {
+      var pk = peaks[i];
+      dummy.position.set(Math.sin(pk.az) * pk.r, groundAt(pk.r) - 0.025, Math.cos(pk.az) * pk.r);
+      dummy.rotation.set(0, pk.az * 1.7 + i * 0.63, 0);
+      dummy.scale.set(pk.w, pk.h, pk.w * 0.92);
+      dummy.updateMatrix();
+      land.setMatrixAt(i, dummy.matrix);
+    }
+    land.instanceMatrix.needsUpdate = true;
+    land.frustumCulled = false;
+    land.renderOrder = 2.2;
+    land.name = 'world-ground-landmarks';
+    eyeRig.add(land);
+  })();
+
   // ------------------------------ rainbow meshes ---------------------------
   var RAINBOW_VERT = [
     'attribute vec4 aColor;',
@@ -3995,7 +4036,12 @@ window.__bootRainbowApp = function () {
       // contributes.  Dust is Beer-Lambert attenuation applied afterwards, so
       // it dims a supported arc instead of misclassifying it as missing rain.
       var geometricV = out.opacity * rainWaterFactor * rainExtinction;
-      out.value = clamp(smoothstep(0.55, 1.0, geometricV) * out.dustTrans, 0, 1);
+      // A rain segment needs enough scattering optical depth to rise above the
+      // bright background.  In practice a ring does not close at a few hundred
+      // metres above the cloud base: weaker, downward sightlines through the
+      // lower part of the shaft are still contrast-limited.  This smooth ramp
+      // is per ray; a ring closes only once the whole cone is supported.
+      out.value = clamp(smoothstep(0.82, 1.0, geometricV) * out.dustTrans, 0, 1);
 
       if (out.value < 0.02) {
         // A short path or a low-density ray is still a smooth fade, but give
@@ -5519,7 +5565,9 @@ window.__bootRainbowApp = function () {
       '观察者海拔 ' + hObs.toFixed(2) + ' km · 虹锥顶点世界 y ' + d.apex.y.toFixed(3) +
       '（Δy_scene ' + d.altScene.toFixed(3) + '）· 相对雨幕：底 ' +
       (relBase >= 0 ? '+' : '') + relBase.toFixed(2) + ' km / 顶 ' +
-      (relTop >= 0 ? '+' : '') + relTop.toFixed(2) + ' km · ' + rainZone);
+      (relTop >= 0 ? '+' : '') + relTop.toFixed(2) + ' km · ' + rainZone +
+      ' · 相机 xz (0.00, 0.00) · 俯仰 ' + eyeLook.pitch.toFixed(0) +
+      '° / FOV ' + camera.fov.toFixed(0) + '°');
     setText('legendPct', localOnly
       ? '主虹 ' + lStat1.tag + ' · 副虹 ' + lStat2.tag
       : '主虹 ' + pStat.tag + ' · 副虹 ' + sStat.tag);
